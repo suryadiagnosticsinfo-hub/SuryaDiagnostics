@@ -1,0 +1,67 @@
+{
+  "project_info": {
+    "project_number": "42628409439",
+    "project_id": "suryadiagnostics-b490e",
+    "storage_bucket": "suryadiagnostics-b490e.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:42628409439:android:bf1dda376db778a1d8d3ea",
+        "android_client_info": {
+          "package_name": "com.surya.diagnostics"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBixzfTsQ84-1QBicjEyX2caWj6flZLrvE"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:42628409439:android:bf1dda376db778a1d8d3ea_admin",
+        "android_client_info": {
+          "package_name": "com.surya.diagnostics.admin"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBixzfTsQ84-1QBicjEyX2caWj6flZLrvE"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:42628409439:android:bf1dda376db778a1d8d3ea_phlebotomist",
+        "android_client_info": {
+          "package_name": "com.surya.diagnostics.phlebotomist"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBixzfTsQ84-1QBicjEyX2caWj6flZLrvE"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

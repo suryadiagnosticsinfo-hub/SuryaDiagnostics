@@ -1,0 +1,1995 @@
+
+<!DOCTYPE html
+            PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+<html xmlns="http://www.w3.org/1999/xhtml">
+<head id="Head1"><meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" /><meta http-equiv="Pragma" content="no-cache" /><meta http-equiv="Expires" content="0" /><title>
+	Login
+</title><meta name="viewport" content="width=device-width, initial-scale=1" />
+    <script type="text/javascript" src="Assets/js/jquery.js"></script>
+    <script type="text/javascript" src="Assets/js/json.js"></script>
+    <script src="Assets/css/swiper.min.js" type="text/javascript"></script>
+    <link href="Assets/css/swiper.css" rel="stylesheet" type="text/css" /><link href="Assets/fontastic-icon/styles.css" rel="stylesheet" type="text/css" />
+    <script type="text/javascript" language="javascript">
+                /* ================= FLAGS ================= */
+                function pageLoad() {
+                    var timezone = new Date().getTimezoneOffset();
+                    // alert(-1 * timezone);
+                    document.getElementById('hdnTimeZone').value = -1 * timezone;
+                    document.getElementById('ipaddress').innerHTML = document.getElementById('hdnclientIPaddress').value;
+                    $('[id$=passwordpolicy]').val("NORMAL");
+                }
+                window.addEventListener("pageshow", function (event) {
+                    // If page is loaded from browser back/forward cache
+                    if (event.persisted) {
+                        show('login');   // reset UI
+                        clearAllInputs();
+                    }
+                });
+
+                function clearAllInputs() {
+                    document.querySelectorAll("input").forEach(i => {
+                        if (i.type !== "hidden") i.value = "";
+                    });
+
+                    document.querySelectorAll(".error").forEach(e => e.innerText = "");
+
+                }
+
+
+
+                var POLICY = "TOTP";
+                var IS_TOTP_LINKED = false;
+                var TOTP_BYPASS = false;
+                // Company policy
+                var LOCATION_POLICY_ENABLED = false;   // true / false
+
+                /* 🔐 PASSWORD POLICY: STRONG | NORMAL */
+                var PASSWORD_POLICY = "STRONG";
+                var authToken = null;
+
+                /* ================= COMMON ================= */
+                function show(id) {
+                    document.querySelectorAll(".block").forEach(b => b.classList.add("hidden"));
+                    document.getElementById(id).classList.remove("hidden");
+                                        document.getElementById("newPwd").focus();
+                    // ⭐ PASSWORD POLICY VISIBILITY
+                    if (id === "forcePwd") togglePasswordPolicy();
+
+                }
+                function ShowLoaderClient() {
+                 sessionStorage.clear();
+                 localStorage.clear();
+                    Display_c();
+                    if (document.getElementById("loginPassword").value == "") { return false; }
+                    document.getElementById("loader").classList.remove("hidden");
+                }
+                function ShowLoaderTrouble_Click() {
+                    document.getElementById("loader").classList.remove("hidden");
+                }
+
+                function Display_c() {
+                    var refresh = 1;
+                    mytime = setTimeout(Display_ct(), refresh);
+                }
+                function Display_ct() {
+                    $('[id$=hdndatetime]').val(new Date().toISOString());
+                    // Display_c();
+                }
+                function hideLoader() {
+                    document.getElementById("loader").classList.add("hidden");
+                }
+                function togglePwd(inputId, el) {
+                    var input = document.getElementById(inputId);
+
+                    if (input.type === "password") {
+                        input.type = "text";
+                        el.innerText = "🙈";   // eye-slash
+                    } else {
+                        input.type = "password";
+                        el.innerText = "👁";    // eye
+                    }
+                }
+
+
+                function togglePasswordPolicy() {
+                    var policyDiv = document.getElementById("passwordPolicyBlock");
+                    if ($('[id$=passwordpolicy]').val() === "NORMAL") {
+                        policyDiv.style.display = "none";
+                    } else {
+                        policyDiv.style.display = "block";
+                    }
+                }
+
+ function OnChng(event) {
+            if (event.keyCode == 13) {
+                ResetClear();
+                __doPostBack('btnUserOk', '');
+                return false;
+            }
+            else
+                return false;
+        }
+                function ResetClear() {
+            debugger;
+
+            sessionStorage.clear();
+            localStorage.clear();
+
+
+        }
+
+                function backToLogin() {
+
+                    resetAll();
+                    resetPasswordState();
+                    // 🔥 CLEAR LOGIN PASSWORD
+                    document.getElementById("loginPassword").value = "";
+                    show("login");
+                }
+
+                function resetAll() {
+                    clearOtp("sms"); clearOtp("totp"); clearOtp("fp");
+                    document.querySelectorAll(".error").forEach(e => e.innerText = "");
+
+                    document.getElementById("fpSendBtn").classList.remove("hidden");
+                    document.getElementById("fpOtpBlock").classList.add("hidden");
+                    document.getElementById("fpPwdBlock").classList.add("hidden");
+
+                    // ⭐ HIDE INFO MESSAGE AGAIN
+                    var msg = document.getElementById("fpInfoMsg");
+                    if (msg) msg.classList.add("hidden");
+                }
+
+
+                /* ================= LOGIN ================= */
+                function login() {
+
+                    var username = "su"; // from input if dynamic later
+                    var pwd = document.getElementById("loginPassword").value;
+
+                    TOTP_BYPASS = false;
+
+                    if (!pwd) {
+                        showLoginError("Please enter password");
+                        return;
+                    }
+
+
+
+                    // 🔐 Default password policy
+                    if (pwd === "a@1") {
+                        show("forcePwd");
+                        return;
+                    }
+
+                    // ❌ Wrong password (example validation)
+                    // Later this should come from backend
+                    if (pwd !== "abcd") {
+                        showLoginError("Invalid username or password");
+                        return;
+                    }
+
+                    // ✅ Valid credentials → continue authentication
+                    showLoader();
+
+                    if (POLICY === "NONE") {
+                        hideLoader();
+                        showLocationSelection();
+                        return;
+                    }
+
+                    if (POLICY === "SMS") {
+                        hideLoader();
+                        show("smsOtp");
+                        focusOtp("sms");
+                        return;
+                    }
+
+                    if (IS_TOTP_LINKED) {
+                        hideLoader();
+                        show("totp");
+                        handleQrVisibility();
+                        focusOtp("totp");
+                    } else {
+                        getAuthToken(function () {
+                            sendOtpApi(1, function () {
+                                hideLoader();
+                                show("smsOtp");
+                                focusOtp("sms");
+                                startFpTimer();
+                            });
+                        });
+                    }
+                }
+
+                function validateLocation() {
+                    var ddl = document.getElementById('ddlUserLocation');
+                    var err = document.getElementById('locErr');
+
+                    err.innerText = "";
+
+                    if (ddl.value == "0") {
+                        err.innerText = "Please select the location";
+                        return false; // ❌ STOP postback
+                    }
+
+                    return true; // ✅ Allow server click
+                }
+
+
+                /* ================= OTP HANDLER ================= */
+                function otpHandler(el, idx, e, type) {
+                    el.value = el.value.replace(/[^0-9]/g, '');
+
+                    if (el.value && idx < 5)
+                        document.getElementById(type + "Otp" + (idx + 1)).focus();
+
+                    if (e.key === "Backspace" && !el.value && idx > 0)
+                        document.getElementById(type + "Otp" + (idx - 1)).focus();
+
+                    let otp = "";
+                    for (let i = 0; i < 6; i++)
+                        otp += document.getElementById(type + "Otp" + i).value;
+
+                    if (otp.length === 6) {
+                        if (type === "sms") document.getElementById('btnVerifyOtp').click();//validateSmsOtp(otp);
+                        if (type === "totp") document.getElementById('btnVerifyTOtp').click();//validateTotp(otp);
+                        if (type === "fp") document.getElementById('btnVerifyforget').click(); //validateForgotOtp(otp);
+                        document.getElementById("loader").classList.remove("hidden");
+
+
+
+                    }
+                }
+                function otpHandler1(el, idx) {
+                    if (el.value && idx < 5) {
+                        document.getElementById('smsOtp' + (idx + 1)).focus();
+                    }
+
+                    let otp = '';
+                    for (let i = 0; i < 6; i++) {
+                        otp += document.getElementById('smsOtp' + i).value;
+                    }
+
+                    if (otp.length === 6) {
+                        document.getElementById('btnVerifyOtp').click();
+                    }
+                }
+
+                function focusOtp(type) {
+                    setTimeout(() => document.getElementById(type + "Otp0").focus(), 100);
+                }
+                function clearOtp(type) {
+                    for (let i = 0; i < 6; i++) {
+                        let el = document.getElementById(type + "Otp" + i);
+                        if (el) el.value = "";
+                    }
+                }
+
+                /* ================= SMS OTP ================= */
+                function validateSmsOtp(otp) {
+
+                    verifyOtpApi("1", otp, function () {   // ✅ backend verification success
+
+                        if (TOTP_BYPASS) {
+                            showLocationSelection();
+                            return;
+                        }
+
+                        // 🔐 TOTP required but not yet linked
+                        if ((POLICY === "BOTH" || POLICY === "TOTP") && !IS_TOTP_LINKED) {
+
+                            // ⭐ CALL GENERATE TOTP API (THIS WAS MISSING)
+                            generateTotpApi("1");
+
+                            // show TOTP screen (QR will be injected)
+                            show("totp");
+                            focusOtp("totp");
+                            return;
+                        }
+
+                        // ✅ No TOTP required
+                        showLocationSelection();
+                    });
+                }
+
+                function verifyOtpApi(userId, otp, successCallback) {
+
+                    if (!authToken) {
+                        alert("Authorization token missing");
+                        return;
+                    }
+
+                    // ✅ normalize token (prevents double Bearer issue)
+                    var finalToken = authToken.trim();
+                    if (!finalToken.startsWith("Bearer "))
+                        finalToken = "Bearer " + finalToken;
+
+                    fetch("https://himsdemo.doctor9.com/hims_auth/api/auth/verify-otp", {
+                        method: "POST",
+                        headers: {
+                            "Content-Type": "application/json",
+                            "Authorization": authToken
+                        },
+                        body: JSON.stringify({
+                            UserId: String(userId),   // 🔥 string as per your payload
+                            Otp: String(otp)
+                        })
+                    })
+                        .then(res => {
+                            if (!res.ok) throw new Error("OTP verification failed");
+                            return res.json();
+                        })
+                        .then(data => {
+
+                            console.log("OTP verified successfully:", data);
+                            if (successCallback) successCallback(data);
+                        })
+                        .catch(err => {
+                            hideLoader();
+                            console.error(err);
+                            document.getElementById("smsErr").innerText =
+                                "Invalid or expired OTP";
+                            clearOtp("sms");
+                            focusOtp("sms");
+                        });
+                }
+
+
+                /* ================= TOTP ================= */
+                function validateTotp(otp) {
+
+                    verifyTotpApi(1, otp, function () {   // ✅ backend verification success
+
+                        // mark TOTP as linked
+                        IS_TOTP_LINKED = true;
+
+                        // hide QR after successful linking
+                        handleQrVisibility();
+
+                        // open application
+                        showLocationSelection();
+                    });
+                }
+
+                function handleQrVisibility() {
+                    var istotpactivated = document.getElementById("istotpactivated").value;
+
+                    document.getElementById("qrBlock").style.display =
+                        (istotpactivated === 'Y') ? "none" : "block";
+                }
+                function havingTrouble() {
+                    TOTP_BYPASS = true;
+                    show("smsOtp"); focusOtp("sms");
+                }
+
+                /* ================= FORGOT PASSWORD ================= */
+                let fpTimer = 10, fpInterval = null;
+
+                function openForgot() {
+                    resetPasswordState(); resetAll(); show("forgotPwd");
+                }
+                function sendForgotOtp() {
+//                    document.getElementById("fpInfoMsg").classList.remove("hidden"); // ⭐ SHOW MESSAGE
+//                    document.getElementById("fpSendBtn").classList.add("hidden");
+//                    document.getElementById("fpOtpBlock").classList.remove("hidden");
+//                    startFpTimer();
+//                    focusOtp("fp");
+
+                }
+                function sendForgotOtpUI() {
+                show("forgotPwd");
+    safeShow("fpInfoMsg");
+    safeHide("fpSendBtn");
+    safeShow("fpOtpBlock");
+    startFpTimer();
+    focusOtp("fp");
+}
+function safeShow(id) {
+    var el = document.getElementById(id);
+    if (el) el.classList.remove("hidden");
+}
+
+function safeHide(id) {
+    var el = document.getElementById(id);
+    if (el) el.classList.add("hidden");
+}
+
+                function validateForgotOtp(otp) {
+                    if (otp === "333333") {
+                        clearInterval(fpInterval);
+                        document.getElementById("fpOtpBlock").classList.add("hidden");
+                        document.getElementById("fpPwdBlock").classList.remove("hidden");
+                        toggleResetPolicy();   // ⭐ ADD THIS
+                    } else {
+                        document.getElementById("fpErr").innerText = "Invalid OTP";
+                        clearOtp("fp"); focusOtp("fp");
+                    }
+                }
+                function toggleResetPolicy() {
+                    var div = document.getElementById("passwordPolicyReset");
+                    if (!div) return;
+                    div.style.display = $('[id$=passwordpolicy]').val() === "STRONG" ? "block" : "none";
+                }
+                function resetPassword() {
+
+                    var newPwd = document.getElementById("fpNewPwd").value;
+                    var confirmPwd = document.getElementById("fpConfirmPwd").value;
+                    var err = document.getElementById("fpPwdErr");
+
+                    err.innerText = "";
+
+                    if (!newPwd || !confirmPwd) {
+                        err.innerText = "Password fields cannot be empty";
+                        return;
+                    }
+
+                    if (newPwd !== confirmPwd) {
+                        err.innerText = "New Password and Confirm Password must match";
+                        return;
+                    }
+
+                    if ($('[id$=passwordpolicy]').val() === "STRONG") {
+                        if (
+                            newPwd.length < 8 ||
+                            !/[A-Z]/.test(newPwd) ||
+                            !/[0-9]/.test(newPwd) ||
+                            !/[!@#$%^&*(),.?\":{}|<>]/.test(newPwd)
+                        ) {
+                            err.innerText = "Password does not meet policy requirements";
+                            return;
+                        }
+                    }
+
+//                    alert("Password reset successfully");
+//                    backToLogin();
+document.getElementById('btnResetPassword').click();
+                }
+
+
+
+                function startFpTimer() {
+                if($('[id$=hdnOtpRemaining]').val()>0){
+                  fpTimer = document.getElementById("hdnOtpRemaining").value;}else
+                    {fpTimer = 30;}
+
+                    var timerEl = document.getElementById("fpTimer");
+                    timerEl.style.pointerEvents = "none";
+                    timerEl.style.cursor = "default";
+                    timerEl.style.color = "#777";
+
+                    timerEl.innerText = `Resend OTP in ${fpTimer}s`;
+
+                    fpInterval = setInterval(() => {
+                        fpTimer--;
+                        $('[id$=hdnOtpRemaining]').val(fpTimer)
+                        if (fpTimer > 0) {
+                            timerEl.innerText = `Resend OTP in ${fpTimer}s`;
+                        } else {
+                            clearInterval(fpInterval);
+                            timerEl.innerText = "Resend OTP";
+                            timerEl.style.pointerEvents = "auto";   // ⭐ ENABLE CLICK
+                            timerEl.style.cursor = "pointer";
+                            timerEl.style.color = "#1b2a6d";
+                        }
+                    }, 1000);
+                }
+                document.addEventListener("DOMContentLoaded", function () {
+                    var timerEl = document.getElementById("fpTimer");
+                    if (timerEl) {
+                        timerEl.onclick = function () {
+                            if (fpTimer === 0) {
+                                resendForgotOtp();
+                            }
+                        };
+                    }
+                });
+                function resendForgotOtp() {
+                    clearOtp("fp");
+                    document.getElementById("fpErr").innerText = "";
+                    startFpTimer();
+                    focusOtp("fp");
+
+                    // 🔔 simulate resend
+                    document.getElementById('btnresendotp').click();
+                    
+                //    alert("OTP resent successfully");
+                }
+
+
+                /* ================= PASSWORD RULES ================= */
+                function checkPasswordRules(pwd) {
+                    if ($('[id$=passwordpolicy]').val() === "NORMAL") return;
+
+                    toggleRule("ruleLen", pwd.length >= 8);
+                    toggleRule("ruleUpper", /[A-Z]/.test(pwd));
+                    toggleRule("ruleNum", /[0-9]/.test(pwd));
+                    toggleRule("ruleSpec", /[!@#$%^&*(),.?\":{}|<>]/.test(pwd));
+
+                    // Reset screen rules
+                    toggleRule("r_ruleLen", pwd.length >= 8);
+                    toggleRule("r_ruleUpper", /[A-Z]/.test(pwd));
+                    toggleRule("r_ruleNum", /[0-9]/.test(pwd));
+                    toggleRule("r_ruleSpec", /[!@#$%^&*(),.?\":{}|<>]/.test(pwd));
+                }
+                function toggleRule(id, ok) {
+                    var el = document.getElementById(id);
+                    if (el) el.classList.toggle("active", ok);
+                }
+
+                /* ================= FORCE CHANGE PASSWORD ================= */
+                function submitForcePassword1() {
+
+                    var newPwd = document.getElementById("newPwd").value;
+                    var confirmPwd = document.getElementById("confirmPwd").value;
+                    var txnPwd = document.getElementById("txnPwd").value;
+
+                    document.getElementById("pwdErr").innerText = "";
+                    document.getElementById("txnErr").innerText = "";
+
+                    // ❌ Empty check
+                    if (newPwd === "" || confirmPwd === "") {
+                        document.getElementById("pwdErr").innerText =
+                            "New Password and Confirm Password are required";
+                        return;
+                    }
+
+                    // ❌ Password mismatch
+                    if (newPwd !== confirmPwd) {
+                        document.getElementById("pwdErr").innerText =
+                            "New Password and Confirm Password must be the same";
+                        return;
+                    }
+
+                    // 🔐 STRONG PASSWORD POLICY ENFORCEMENT
+                    /* if(PASSWORD_POLICY === "STRONG"){
+                 
+                         if(newPwd.length < 8){
+                             document.getElementById("pwdErr").innerText =
+                                 "Password must be at least 8 characters long";
+                             return;
+                         }
+                 
+                         if(!/[A-Z]/.test(newPwd)){
+                             document.getElementById("pwdErr").innerText =
+                                 "Password must contain at least one uppercase letter";
+                             return;
+                         }
+                 
+                         if(!/[0-9]/.test(newPwd)){
+                             document.getElementById("pwdErr").innerText =
+                                 "Password must contain at least one number";
+                             return;
+                         }
+                 
+                         if(!/[!@#$%^&*(),.?\":{}|<>]/.test(newPwd)){
+                             document.getElementById("pwdErr").innerText =
+                                 "Password must contain at least one special character";
+                             return;
+                         }
+                     }*/
+                    if ($('[id$=passwordpolicy]').val() === "STRONG") {
+                        if (
+                            newPwd.length < 8 ||
+                            !/[A-Z]/.test(newPwd) ||
+                            !/[0-9]/.test(newPwd) ||
+                            !/[!@#$%^&*(),.?\":{}|<>]/.test(newPwd)
+                        ) {
+                            document.getElementById("pwdErr").innerText = "Password does not meet policy requirements";
+                            return;
+                        }
+                    }
+
+                    // ❌ Transaction password required
+                    if (txnPwd.trim() === "") {
+                        document.getElementById("txnErr").innerText =
+                            "Transaction Password is required";
+                        return;
+                    }
+
+                    // ✅ SUCCESS
+                    alert("Password & Transaction Password updated successfully");
+
+                    resetPasswordState();
+                    backToLogin();
+                }
+                function submitForcePassword() {
+
+                    var newPwd = document.getElementById("newPwd").value;
+                    var confirmPwd = document.getElementById("confirmPwd").value;
+                    var txnPwd = document.getElementById("txnPwd").value;
+
+                    document.getElementById("pwdErr").innerText = "";
+                    document.getElementById("txnErr").innerText = "";
+
+                    // Empty
+                    if (!newPwd || !confirmPwd) {
+                        document.getElementById("pwdErr").innerText =
+                            "New Password and Confirm Password are required";
+                        return false;
+                    }
+
+                    // Mismatch
+                    if (newPwd !== confirmPwd) {
+                        document.getElementById("pwdErr").innerText =
+                            "New Password and Confirm Password must be the same";
+                        return false;
+                    }
+
+                    // Strong policy
+                    if ($('[id$=passwordpolicy]').val() === "STRONG") {
+                        if (
+                            newPwd.length < 8 ||
+                            !/[A-Z]/.test(newPwd) ||
+                            !/[0-9]/.test(newPwd) ||
+                            !/[!@#$%^&*(),.?":{}|<>]/.test(newPwd)
+                        ) {
+                            document.getElementById("pwdErr").innerText =
+                                "Password does not meet policy requirements";
+                            return false;
+                        }
+                    }
+
+                    // Transaction password
+                    if (!txnPwd.trim()) {
+                        document.getElementById("txnErr").innerText =
+                            "Transaction Password is required";
+                        return false;
+                    }
+
+                    // ✅ Trigger server-side save
+                    document.getElementById('btnSubmitForcePwd').click();
+                    return false; // prevent default postback
+                }
+                function showLocationSelection() {
+
+                    // ✅ POLICY CHECK (MOST IMPORTANT)
+                    if (!LOCATION_POLICY_ENABLED) {
+                        openApp();     // directly open application
+                        return;
+                    }
+
+                    // ✅ only when policy is enabled
+                    resetAll();
+                    document.getElementById("locationSelect").value = "";
+                    document.getElementById("locErr").innerText = "";
+
+                    show("locationBlock");
+                }
+
+
+
+                /* ================= FINAL ================= */
+                function openApp() {
+                    alert("Login Successful – Application Opened");
+                }
+                function resetPasswordState() {
+                    // Clear password inputs
+                    ["newPwd", "confirmPwd", "txnPwd", "fpNewPwd", "fpConfirmPwd"].forEach(id => {
+                        var el = document.getElementById(id);
+                        if (el) el.value = "";
+                    });
+
+                    // Clear errors
+                    ["pwdErr", "txnErr", "fpPwdErr"].forEach(id => {
+                        var el = document.getElementById(id);
+                        if (el) el.innerText = "";
+                    });
+
+                    // Reset password rules (remove green highlight)
+                    ["ruleLen", "ruleUpper", "ruleNum", "ruleSpec",
+                        "r_ruleLen", "r_ruleUpper", "r_ruleNum", "r_ruleSpec"
+                    ].forEach(id => {
+                        var el = document.getElementById(id);
+                        if (el) el.classList.remove("active");
+                    });
+                }
+                function sendOtpApi(userId, successCallback) {
+
+                    if (!authToken) {
+                        alert("Authorization token missing");
+                        return;
+                    }
+
+                    fetch("https://himsdemo.doctor9.com/hims_auth/api/auth/send-otp", {
+                        method: "POST",
+                        headers: {
+                            "Content-Type": "application/json",
+                            "Authorization": authToken   // 🔐 TOKEN PASSED HERE
+                        },
+                        body: JSON.stringify({
+                            UserId: userId
+                        })
+                    })
+                        .then(res => {
+                            if (!res.ok) throw new Error("OTP send failed");
+                            return res.json();
+                        })
+                        .then(data => {
+                            console.log("OTP sent successfully");
+
+                            if (successCallback) successCallback();
+                        })
+                        .catch(err => {
+                            hideLoader();
+                            console.error(err);
+                            alert("Unable to send OTP. Please try again.");
+                        });
+                }
+                function generateTotpApi(userId) {
+
+                    if (!authToken) {
+                        alert("Authorization token missing");
+                        return;
+                    }
+
+                    showLoader();
+
+                    fetch("https://himsdemo.doctor9.com/hims_auth/api/auth/generate-totp", {
+                        method: "POST",
+                        headers: {
+                            "Content-Type": "application/json",
+                            "Authorization": authToken
+                        },
+                        body: JSON.stringify({
+                            UserId: String(userId)
+                        })
+                    })
+                        .then(res => {
+                            if (!res.ok) throw new Error("Generate TOTP failed");
+                            return res.json();
+                        })
+                        .then(data => {
+                            hideLoader();
+
+                            if (data.status === true || data.status === "SUCCESS") {
+
+                                var base64Image = data.data;
+
+                                if (!base64Image) {
+                                    alert("QR image missing");
+                                    return;
+                                }
+
+                                // ✅ Add Base64 prefix
+                                var imgSrc = "data:image/png;base64," + base64Image;
+
+                                var img = document.getElementById("totpQrImg");
+                                if (!img) {
+                                    alert("QR image element not found");
+                                    return;
+                                }
+
+                                img.src = imgSrc;
+
+                                show("totp");
+                                handleQrVisibility();
+                            } else {
+                                alert("Unable to generate TOTP QR");
+                            }
+                        })
+                        .catch(err => {
+                            hideLoader();
+                            console.error(err);
+                            alert("Error generating TOTP");
+                        });
+                }
+
+
+                function generateQrBase64(text) {
+
+                    // Temporary container (not visible)
+                    var tempDiv = document.createElement("div");
+                    tempDiv.style.display = "none";
+                    document.body.appendChild(tempDiv);
+
+                    // Generate QR
+                    var qr = new QRCode(tempDiv, {
+                        text: text,
+                        width: 200,
+                        height: 200,
+                        correctLevel: QRCode.CorrectLevel.H
+                    });
+
+                    // Convert canvas to Base64
+                    var canvas = tempDiv.querySelector("canvas");
+                    var base64 = canvas.toDataURL("image/png");
+
+                    // Cleanup
+                    document.body.removeChild(tempDiv);
+
+                    return base64;
+                }
+
+                function showTotpQr(totpUri) {
+
+                    // Encode URI for QR generation
+                    var qrUrl = "https://api.qrserver.com/v1/create-qr-code/?size=200x200&data="
+                        + encodeURIComponent(totpUri);
+
+                    var qrImg = document.getElementById("totpQrImg");
+                    qrImg.src = qrUrl;
+
+                    show("totp");
+                    handleQrVisibility(); // ensure QR block visible
+                }
+                function verifyTotpApi(userId, otp, successCallback) {
+
+                    if (!authToken) {
+                        alert("Authorization token missing");
+                        return;
+                    }
+
+
+
+                    showLoader();
+
+                    fetch("https://himsdemo.doctor9.com/hims_auth/api/auth/verify-totp", {
+                        method: "POST",
+                        headers: {
+                            "Content-Type": "application/json",
+                            "Authorization": authToken
+                        },
+                        body: JSON.stringify({
+                            userId: userId,
+                            otp: otp
+                        })
+                    })
+                        .then(res => {
+                            if (!res.ok) throw new Error("TOTP verification failed");
+                            return res.json();
+                        })
+                        .then(data => {
+                            hideLoader();
+
+                            console.log("TOTP verified:", data);
+
+                            // mark TOTP as linked
+                            IS_TOTP_LINKED = true;
+
+                            if (successCallback) successCallback(data);
+                        })
+                        .catch(err => {
+                            hideLoader();
+                            console.error(err);
+                            document.getElementById("totpErr").innerText =
+                                "Invalid or expired Authenticator code";
+                            clearOtp("totp");
+                            focusOtp("totp");
+                        });
+                }
+                function showLoginError(msg) {
+                    document.getElementById("loginErr").innerText = msg;
+                }
+
+                function checkLocationPolicy() {
+                    if (LOCATION_POLICY_ENABLED) {
+                        show("locationBlock");
+                    } else {
+                        openApp();
+                    }
+                }
+                function continueWithLocation() {
+
+                    var loc = document.getElementById("locationSelect").value;
+                    var err = document.getElementById("locErr");
+
+                    err.innerText = "";
+
+                    if (!loc) {
+                        err.innerText = "Please select a location";
+                        return;
+                    }
+
+                    // Optional: store location
+                    sessionStorage.setItem("USER_LOCATION", loc);
+
+                    openApp();
+                }
+                function otpAutoSubmit() {
+                    let otp = '';
+                    let filled = true;
+
+                    for (let i = 0; i < 6; i++) {
+                        let el = document.getElementById('smsOtp0'.replace('smsOtp0', 'smsOtp' + i));
+                        if (!el.value) filled = false;
+                        otp += el.value;
+                    }
+
+                    if (filled && otp.length === 6) {
+                        document.getElementById('btnVerifyOtp').click();
+                    }
+                }
+
+                document.addEventListener("DOMContentLoaded", function () {
+                    document.querySelectorAll(".otp").forEach(el => {
+                        el.addEventListener("keyup", otpAutoSubmit);
+                    });
+                });
+                function checkPasswordStrength(pwd, mode) {
+
+    // Apply only for STRONG policy
+    if ($('[id$=passwordpolicy]').val() !== "STRONG") {
+        document.getElementById("pwdStrength_" + mode).classList.add("hidden");
+        return;
+    }
+
+    var wrapper = document.getElementById("pwdStrength_" + mode);
+    var text = wrapper.querySelector(".pwd-text");
+
+    wrapper.classList.remove("hidden");
+    wrapper.classList.remove("pwd-weak", "pwd-medium", "pwd-strong");
+
+    let score = 0;
+
+    if (pwd.length >= 8) score++;
+    if (/[A-Z]/.test(pwd)) score++;
+    if (/[0-9]/.test(pwd)) score++;
+    if (/[!@#$%^&*(),.?":{}|<>]/.test(pwd)) score++;
+
+    if (score <= 1) {
+        wrapper.classList.add("pwd-weak");
+        text.innerText = "Weak";
+    }
+    else if (score <= 3) {
+        wrapper.classList.add("pwd-medium");
+        text.innerText = "Medium";
+    }
+    else {
+        wrapper.classList.add("pwd-strong");
+        text.innerText = "Strong";
+    }
+}
+
+function togglePasswordSU(inputId, icon) {
+    var input = document.getElementById(inputId);
+    if (!input) return;
+
+    if (input.type === "password") {
+        input.type = "text";
+
+        // switch to eye-slash
+        icon.classList.remove("su-eye-2");
+        icon.classList.add("su-eye-slash-close");
+    } else {
+        input.type = "password";
+
+        // switch to eye-open
+        icon.classList.remove("su-eye-slash-close");
+        icon.classList.add("su-eye-2");
+    }
+}
+document.addEventListener("keydown", function (e) {
+
+if(e.key=="F5"){e.preventDefault();window.location.replace("default.aspx");}
+if(e.ctrlKey && e.key.toLowercase()=="r"){e.preventDefault();window.location.replace("default.aspx");}
+if(e.ctrlKey && e.key=="F5"){e.preventDefault();window.location.replace("default.aspx");}
+    
+    e.stopPropagation();
+});
+
+    </script>
+    <style>
+        html, body
+        {
+            height: 100%;
+            width: 100%;
+        }
+        
+        .location-ddl
+        {
+            width: 260px;
+            padding: 10px;
+            border-radius: 6px;
+            border: 1px solid #ccc;
+            font-size: 14px;
+            margin: 0 auto;
+            display: block;
+        }
+        
+        body
+        {
+            font-family: Segoe UI, Arial;
+            background: #f4f6fb;
+        }
+        
+        *
+        {
+            box-sizing: border-box;
+        }
+        
+        .container
+        {
+            position: relative;
+        }
+        
+        .loader-overlay
+        {
+            position: absolute;
+            inset: 0;
+            background: rgba(255, 255, 255, 0.85);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 9999;
+        }
+        
+        .loader-text
+        {
+            font-size: 18px;
+            font-weight: 600;
+            color: #1b2a6d;
+        }
+        
+        .hidden
+        {
+            display: none !important;
+        }
+        
+    
+        
+        /* Password strength container */
+        .pwd-strength
+        {
+            margin-top: -6px;
+            margin-bottom: 14px;
+        }
+        
+        /* Strength bars */
+        .pwd-bar
+        {
+            display: flex;
+            gap: 6px;
+            margin-bottom: 6px;
+        }
+        
+        .pwd-bar span
+        {
+            flex: 1;
+            height: 6px;
+            background: #ddd;
+            border-radius: 4px;
+        }
+        
+        /* Strength text */
+        .pwd-text
+        {
+            font-size: 13px;
+            font-weight: 600;
+        }
+        
+        /* Weak */
+        .pwd-weak span:nth-child(1)
+        {
+            background: #e74c3c;
+        }
+        .pwd-weak .pwd-text
+        {
+            color: #e74c3c;
+        }
+        
+        /* Medium */
+        .pwd-medium span:nth-child(-n+2)
+        {
+            background: #f1c40f;
+        }
+        .pwd-medium .pwd-text
+        {
+            color: #f1c40f;
+        }
+        
+        /* Strong */
+        .pwd-strong span
+        {
+            background: #27ae60;
+        }
+        .pwd-strong .pwd-text
+        {
+            color: #27ae60;
+        }
+        
+        /* Hidden helper */
+        .hidden
+        {
+            display: none;
+        }
+        
+        
+            
+        
+        
+        
+        
+        
+        /* Card */
+     
+        
+        h2
+        {
+            color: #1b2a6d;
+            margin-bottom: 6px;
+        }
+        
+        .sub
+        {
+            font-size: 13px;
+            color: #666;
+            text-align: center;
+            margin-bottom: 18px;
+        }
+        
+        label
+        {
+            font-size: 14px;
+            font-weight: 600;
+            display: block;
+            margin-bottom: 6px;
+            
+        }
+        
+        input
+        {
+            width: 100%;
+            padding: 12px;
+            margin-bottom: 16px;
+            border-radius: 6px;
+            border: 1px solid #ccc;
+            font-size: 14px;
+        }
+        
+        input[readonly]
+        {
+            background: #f2f2f2;
+        }
+        
+        button
+        {
+            width: 100%;
+            padding: 13px;
+            background: #1a2a6f;
+            color: #fff;
+            border: none;
+            border-radius: 6px;
+            font-size: 15px;
+            cursor: pointer;
+        }
+        
+        .login-btn
+        {
+            width: 100%;
+            padding: 13px !important;
+            background: #1a2a6f !important;
+            color: #fff;
+            border: none;
+            border-radius: 6px;
+            font-size: 15px;
+            cursor: pointer;
+            margin-top: 10px;
+        }
+        
+        .link, .back
+        {
+            text-align: center;
+            font-size: 13px;
+            color: #1b2a6d;
+            cursor: pointer;
+            margin-top: 8px;
+        }
+        
+        /* OTP */
+        .otp-box
+        {
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+            margin: 20px 0 24px;
+        }
+        
+        .otp-box input
+        {
+            width: 48px;
+            height: 48px;
+            font-size: 18px;
+            font-weight: 600;
+            text-align: center;
+            border-radius: 8px;
+            border: 1.8px solid #d0d0d0;
+            outline: none;
+            box-sizing: border-box;
+        }
+        
+        .otp-box input:focus
+        {
+            border: 2px solid #1b2a6d;
+        }
+        
+        /* QR */
+        .qr
+        {
+            text-align: center;
+            margin: 22px 0 15px;
+        }
+        
+       
+        
+        .timer
+        {
+            text-align: center;
+            font-size: 13px;
+            color: #777;
+            margin-top: 8px;
+        }
+        
+        .error
+        {
+            color: red;
+            font-size: 12px;
+            margin-top: -10px;
+            margin-bottom: 10px;
+        }
+        
+        .hidden
+        {
+            display: none;
+        }
+        
+        /* Password rules */
+        .pwd-rule
+        {
+            color: #999;
+        }
+        
+        .pwd-rule.active
+        {
+            color: #1a7f37;
+            font-weight: 600;
+        }
+        
+        /* new styles */
+      .stpl-slider, .stpl-logintitle, .stpl-footer, .stpl-logo {
+    display: none;
+}
+        #qrBlock img {
+        float:none !important;
+        padding-top:0px;
+        height:140px;
+        }
+        .qr {
+        text-align:center;
+        margin: 0px 0px 0px;
+
+        }#totp p{margin:0px;}
+        .otp-box {
+            margin: 6px 0 0px;
+        }.otp-box input{margin:0px;}
+    </style>
+    <link id="stylesheetlogin" rel="stylesheet" type="text/css" href="Assets/login/css/suvarna.css" /></head>
+<body class="stpl">
+    <form name="form1" method="post" action="./Default.aspx" id="form1">
+<div>
+<input type="hidden" name="__LASTFOCUS" id="__LASTFOCUS" value="" />
+<input type="hidden" name="__EVENTTARGET" id="__EVENTTARGET" value="" />
+<input type="hidden" name="__EVENTARGUMENT" id="__EVENTARGUMENT" value="" />
+<input type="hidden" name="__VIEWSTATE" id="__VIEWSTATE" value="/wEPBcACSDRzSUFBQUFBQUFFQVB2UHlNL0twV3RvYm1adWJtNXFaTWFmSXNiQ3hBZ2ttWmpZK2NXWTVGZ3lpbExUV0dVY2k0dFRTNHIxYy9MVE0vUDBrNHVMOVl0THl4S0w4aEwxZ093VUptYWdlaDZnTHBBR0RzL2N4UFRVMEtJY1ZyVTZmUlJ0UURJZnJqRWV4RFBVSzhoTFQwbGhZZ0xwbEdja1FvY1JWQWN6dnhpTEhHdHhTV1ZPS2l0ZlNtWnhRVTVpcFZWU1RuNXl0clVjWjJaZVhtcFJSa2x1RHF0b2NKQ25BZ2g3K1B0NEJvZDRPaXY0ZUlhNXBqQ3hnT3hqUXRlWndzUUs4Z0Z6Y1ZFeXF4U0tRNUxTOVlHbUFCSFllaVlPc0UvWnd6S0xNNU55VWpOU1VnQlFrTE1uUlFFQUFBPT0YAQUeX19Db250cm9sc1JlcXVpcmVQb3N0QmFja0tleV9fFgIFDWNoa1NhbWVUeG5Qd2QFDGNoa1Jlc2V0VG90cFAj/kE8ILAsSQ5UduyFfA9vWO6mbHfRblsR4nTcdsvF" />
+</div>
+
+<script type="text/javascript">
+//<![CDATA[
+var theForm = document.forms['form1'];
+if (!theForm) {
+    theForm = document.form1;
+}
+function __doPostBack(eventTarget, eventArgument) {
+    if (!theForm.onsubmit || (theForm.onsubmit() != false)) {
+        theForm.__EVENTTARGET.value = eventTarget;
+        theForm.__EVENTARGUMENT.value = eventArgument;
+        theForm.submit();
+    }
+}
+//]]>
+</script>
+
+
+<script src="/HIS/WebResource.axd?d=UhP4IQIMh-oSmHJaid1M7SiwT2-5EuIHZDBEI8I143nI-Pi_fhZMm0Kw_rnfoGbLAy67UdqjKLzZx1_KBXquUbiqOK159md0gArxrxO3b9c1&amp;t=638628422640000000" type="text/javascript"></script>
+
+
+<script src="/HIS/ScriptResource.axd?d=-XywJSKA8IRqdvh8-asxLUWbXOZGt9SUeCMEDib_E8QrXT0uXIkFUTEo9fi_jrRDWPrRR7wy164t8TF7ny5ooxfqxR3HHODampQOpIwKEnHUFedPgomvg0QtgZQjsp-jVN6MBTs7HwJwLy9hizkyLdW6s5_CP8jplHo0sdGtUdx2Rpglhi7EmphPUqTu3e6P0&amp;t=2a9d95e3" type="text/javascript"></script>
+<script type="text/javascript">
+//<![CDATA[
+if (typeof(Sys) === 'undefined') throw new Error('ASP.NET Ajax client-side framework failed to load.');
+//]]>
+</script>
+
+<script src="/HIS/ScriptResource.axd?d=mdUrU57VRI9-nSOqhyDIxJvrXGd01qgGsGwFVAQDP5KpBwfhEB8M3QFvyIivpgBQjmmqo_Ca9uxa1w2c8mE8DnHLUKMmtH3YyAsWRMa6268EBVkqJ5fC4nlvnoFRDAL6lps9pIB7SZ5vOlj-muWECA_ZoyvGHymYpseCgI3gT0xwpot1mBV6kDljk7EUF76Y0&amp;t=2a9d95e3" type="text/javascript"></script>
+<script type="text/javascript">
+//<![CDATA[
+var PageMethods = function() {
+PageMethods.initializeBase(this);
+this._timeout = 0;
+this._userContext = null;
+this._succeeded = null;
+this._failed = null;
+}
+PageMethods.prototype = {
+_get_path:function() {
+ var p = this.get_path();
+ if (p) return p;
+ else return PageMethods._staticInstance.get_path();},
+CheckCredentials2:function(UserName,PassWord,succeededCallback, failedCallback, userContext) {
+/// <param name="UserName" type="String">System.String</param>
+/// <param name="PassWord" type="String">System.String</param>
+/// <param name="succeededCallback" type="Function" optional="true" mayBeNull="true"></param>
+/// <param name="failedCallback" type="Function" optional="true" mayBeNull="true"></param>
+/// <param name="userContext" optional="true" mayBeNull="true"></param>
+return this._invoke(this._get_path(), 'CheckCredentials2',false,{UserName:UserName,PassWord:PassWord},succeededCallback,failedCallback,userContext); },
+GetLocationsByUserName:function(UserID,succeededCallback, failedCallback, userContext) {
+/// <param name="UserID" type="String">System.String</param>
+/// <param name="succeededCallback" type="Function" optional="true" mayBeNull="true"></param>
+/// <param name="failedCallback" type="Function" optional="true" mayBeNull="true"></param>
+/// <param name="userContext" optional="true" mayBeNull="true"></param>
+return this._invoke(this._get_path(), 'GetLocationsByUserName',false,{UserID:UserID},succeededCallback,failedCallback,userContext); },
+EncodePassword:function(password,succeededCallback, failedCallback, userContext) {
+/// <param name="password" type="String">System.String</param>
+/// <param name="succeededCallback" type="Function" optional="true" mayBeNull="true"></param>
+/// <param name="failedCallback" type="Function" optional="true" mayBeNull="true"></param>
+/// <param name="userContext" optional="true" mayBeNull="true"></param>
+return this._invoke(this._get_path(), 'EncodePassword',false,{password:password},succeededCallback,failedCallback,userContext); },
+DecodePassword:function(encodedata,succeededCallback, failedCallback, userContext) {
+/// <param name="encodedata" type="String">System.String</param>
+/// <param name="succeededCallback" type="Function" optional="true" mayBeNull="true"></param>
+/// <param name="failedCallback" type="Function" optional="true" mayBeNull="true"></param>
+/// <param name="userContext" optional="true" mayBeNull="true"></param>
+return this._invoke(this._get_path(), 'DecodePassword',false,{encodedata:encodedata},succeededCallback,failedCallback,userContext); },
+ModulePermissionCheckLicense:function(MODULE_ID,succeededCallback, failedCallback, userContext) {
+/// <param name="MODULE_ID" type="String">System.String</param>
+/// <param name="succeededCallback" type="Function" optional="true" mayBeNull="true"></param>
+/// <param name="failedCallback" type="Function" optional="true" mayBeNull="true"></param>
+/// <param name="userContext" optional="true" mayBeNull="true"></param>
+return this._invoke(this._get_path(), 'ModulePermissionCheckLicense',false,{MODULE_ID:MODULE_ID},succeededCallback,failedCallback,userContext); },
+BedCount:function(BED,succeededCallback, failedCallback, userContext) {
+/// <param name="BED" type="String">System.String</param>
+/// <param name="succeededCallback" type="Function" optional="true" mayBeNull="true"></param>
+/// <param name="failedCallback" type="Function" optional="true" mayBeNull="true"></param>
+/// <param name="userContext" optional="true" mayBeNull="true"></param>
+return this._invoke(this._get_path(), 'BedCount',false,{BED:BED},succeededCallback,failedCallback,userContext); },
+UserCount:function(BED,succeededCallback, failedCallback, userContext) {
+/// <param name="BED" type="String">System.String</param>
+/// <param name="succeededCallback" type="Function" optional="true" mayBeNull="true"></param>
+/// <param name="failedCallback" type="Function" optional="true" mayBeNull="true"></param>
+/// <param name="userContext" optional="true" mayBeNull="true"></param>
+return this._invoke(this._get_path(), 'UserCount',false,{BED:BED},succeededCallback,failedCallback,userContext); },
+LicensePermissionCheckLicense:function(MODULE_ID,succeededCallback, failedCallback, userContext) {
+/// <param name="MODULE_ID" type="String">System.String</param>
+/// <param name="succeededCallback" type="Function" optional="true" mayBeNull="true"></param>
+/// <param name="failedCallback" type="Function" optional="true" mayBeNull="true"></param>
+/// <param name="userContext" optional="true" mayBeNull="true"></param>
+return this._invoke(this._get_path(), 'LicensePermissionCheckLicense',false,{MODULE_ID:MODULE_ID},succeededCallback,failedCallback,userContext); },
+CheckCredentials:function(UserName,PassWord,GroupID,SystemTime,succeededCallback, failedCallback, userContext) {
+/// <param name="UserName" type="String">System.String</param>
+/// <param name="PassWord" type="String">System.String</param>
+/// <param name="GroupID" type="String">System.String</param>
+/// <param name="SystemTime" type="String">System.String</param>
+/// <param name="succeededCallback" type="Function" optional="true" mayBeNull="true"></param>
+/// <param name="failedCallback" type="Function" optional="true" mayBeNull="true"></param>
+/// <param name="userContext" optional="true" mayBeNull="true"></param>
+return this._invoke(this._get_path(), 'CheckCredentials',false,{UserName:UserName,PassWord:PassWord,GroupID:GroupID,SystemTime:SystemTime},succeededCallback,failedCallback,userContext); },
+Checknameexists:function(username,succeededCallback, failedCallback, userContext) {
+/// <param name="username" type="String">System.String</param>
+/// <param name="succeededCallback" type="Function" optional="true" mayBeNull="true"></param>
+/// <param name="failedCallback" type="Function" optional="true" mayBeNull="true"></param>
+/// <param name="userContext" optional="true" mayBeNull="true"></param>
+return this._invoke(this._get_path(), 'Checknameexists',false,{username:username},succeededCallback,failedCallback,userContext); }}
+PageMethods.registerClass('PageMethods',Sys.Net.WebServiceProxy);
+PageMethods._staticInstance = new PageMethods();
+PageMethods.set_path = function(value) {
+PageMethods._staticInstance.set_path(value); }
+PageMethods.get_path = function() { 
+/// <value type="String" mayBeNull="true">The service url.</value>
+return PageMethods._staticInstance.get_path();}
+PageMethods.set_timeout = function(value) {
+PageMethods._staticInstance.set_timeout(value); }
+PageMethods.get_timeout = function() { 
+/// <value type="Number">The service timeout.</value>
+return PageMethods._staticInstance.get_timeout(); }
+PageMethods.set_defaultUserContext = function(value) { 
+PageMethods._staticInstance.set_defaultUserContext(value); }
+PageMethods.get_defaultUserContext = function() { 
+/// <value mayBeNull="true">The service default user context.</value>
+return PageMethods._staticInstance.get_defaultUserContext(); }
+PageMethods.set_defaultSucceededCallback = function(value) { 
+ PageMethods._staticInstance.set_defaultSucceededCallback(value); }
+PageMethods.get_defaultSucceededCallback = function() { 
+/// <value type="Function" mayBeNull="true">The service default succeeded callback.</value>
+return PageMethods._staticInstance.get_defaultSucceededCallback(); }
+PageMethods.set_defaultFailedCallback = function(value) { 
+PageMethods._staticInstance.set_defaultFailedCallback(value); }
+PageMethods.get_defaultFailedCallback = function() { 
+/// <value type="Function" mayBeNull="true">The service default failed callback.</value>
+return PageMethods._staticInstance.get_defaultFailedCallback(); }
+PageMethods.set_enableJsonp = function(value) { PageMethods._staticInstance.set_enableJsonp(value); }
+PageMethods.get_enableJsonp = function() { 
+/// <value type="Boolean">Specifies whether the service supports JSONP for cross domain calling.</value>
+return PageMethods._staticInstance.get_enableJsonp(); }
+PageMethods.set_jsonpCallbackParameter = function(value) { PageMethods._staticInstance.set_jsonpCallbackParameter(value); }
+PageMethods.get_jsonpCallbackParameter = function() { 
+/// <value type="String">Specifies the parameter name that contains the callback function name for a JSONP request.</value>
+return PageMethods._staticInstance.get_jsonpCallbackParameter(); }
+PageMethods.set_path("Default.aspx");
+PageMethods.CheckCredentials2= function(UserName,PassWord,onSuccess,onFailed,userContext) {
+/// <param name="UserName" type="String">System.String</param>
+/// <param name="PassWord" type="String">System.String</param>
+/// <param name="succeededCallback" type="Function" optional="true" mayBeNull="true"></param>
+/// <param name="failedCallback" type="Function" optional="true" mayBeNull="true"></param>
+/// <param name="userContext" optional="true" mayBeNull="true"></param>
+PageMethods._staticInstance.CheckCredentials2(UserName,PassWord,onSuccess,onFailed,userContext); }
+PageMethods.GetLocationsByUserName= function(UserID,onSuccess,onFailed,userContext) {
+/// <param name="UserID" type="String">System.String</param>
+/// <param name="succeededCallback" type="Function" optional="true" mayBeNull="true"></param>
+/// <param name="failedCallback" type="Function" optional="true" mayBeNull="true"></param>
+/// <param name="userContext" optional="true" mayBeNull="true"></param>
+PageMethods._staticInstance.GetLocationsByUserName(UserID,onSuccess,onFailed,userContext); }
+PageMethods.EncodePassword= function(password,onSuccess,onFailed,userContext) {
+/// <param name="password" type="String">System.String</param>
+/// <param name="succeededCallback" type="Function" optional="true" mayBeNull="true"></param>
+/// <param name="failedCallback" type="Function" optional="true" mayBeNull="true"></param>
+/// <param name="userContext" optional="true" mayBeNull="true"></param>
+PageMethods._staticInstance.EncodePassword(password,onSuccess,onFailed,userContext); }
+PageMethods.DecodePassword= function(encodedata,onSuccess,onFailed,userContext) {
+/// <param name="encodedata" type="String">System.String</param>
+/// <param name="succeededCallback" type="Function" optional="true" mayBeNull="true"></param>
+/// <param name="failedCallback" type="Function" optional="true" mayBeNull="true"></param>
+/// <param name="userContext" optional="true" mayBeNull="true"></param>
+PageMethods._staticInstance.DecodePassword(encodedata,onSuccess,onFailed,userContext); }
+PageMethods.ModulePermissionCheckLicense= function(MODULE_ID,onSuccess,onFailed,userContext) {
+/// <param name="MODULE_ID" type="String">System.String</param>
+/// <param name="succeededCallback" type="Function" optional="true" mayBeNull="true"></param>
+/// <param name="failedCallback" type="Function" optional="true" mayBeNull="true"></param>
+/// <param name="userContext" optional="true" mayBeNull="true"></param>
+PageMethods._staticInstance.ModulePermissionCheckLicense(MODULE_ID,onSuccess,onFailed,userContext); }
+PageMethods.BedCount= function(BED,onSuccess,onFailed,userContext) {
+/// <param name="BED" type="String">System.String</param>
+/// <param name="succeededCallback" type="Function" optional="true" mayBeNull="true"></param>
+/// <param name="failedCallback" type="Function" optional="true" mayBeNull="true"></param>
+/// <param name="userContext" optional="true" mayBeNull="true"></param>
+PageMethods._staticInstance.BedCount(BED,onSuccess,onFailed,userContext); }
+PageMethods.UserCount= function(BED,onSuccess,onFailed,userContext) {
+/// <param name="BED" type="String">System.String</param>
+/// <param name="succeededCallback" type="Function" optional="true" mayBeNull="true"></param>
+/// <param name="failedCallback" type="Function" optional="true" mayBeNull="true"></param>
+/// <param name="userContext" optional="true" mayBeNull="true"></param>
+PageMethods._staticInstance.UserCount(BED,onSuccess,onFailed,userContext); }
+PageMethods.LicensePermissionCheckLicense= function(MODULE_ID,onSuccess,onFailed,userContext) {
+/// <param name="MODULE_ID" type="String">System.String</param>
+/// <param name="succeededCallback" type="Function" optional="true" mayBeNull="true"></param>
+/// <param name="failedCallback" type="Function" optional="true" mayBeNull="true"></param>
+/// <param name="userContext" optional="true" mayBeNull="true"></param>
+PageMethods._staticInstance.LicensePermissionCheckLicense(MODULE_ID,onSuccess,onFailed,userContext); }
+PageMethods.CheckCredentials= function(UserName,PassWord,GroupID,SystemTime,onSuccess,onFailed,userContext) {
+/// <param name="UserName" type="String">System.String</param>
+/// <param name="PassWord" type="String">System.String</param>
+/// <param name="GroupID" type="String">System.String</param>
+/// <param name="SystemTime" type="String">System.String</param>
+/// <param name="succeededCallback" type="Function" optional="true" mayBeNull="true"></param>
+/// <param name="failedCallback" type="Function" optional="true" mayBeNull="true"></param>
+/// <param name="userContext" optional="true" mayBeNull="true"></param>
+PageMethods._staticInstance.CheckCredentials(UserName,PassWord,GroupID,SystemTime,onSuccess,onFailed,userContext); }
+PageMethods.Checknameexists= function(username,onSuccess,onFailed,userContext) {
+/// <param name="username" type="String">System.String</param>
+/// <param name="succeededCallback" type="Function" optional="true" mayBeNull="true"></param>
+/// <param name="failedCallback" type="Function" optional="true" mayBeNull="true"></param>
+/// <param name="userContext" optional="true" mayBeNull="true"></param>
+PageMethods._staticInstance.Checknameexists(username,onSuccess,onFailed,userContext); }
+var gtc = Sys.Net.WebServiceProxy._generateTypedConstructor;
+if (typeof(Location) === 'undefined') {
+var Location=gtc("Location");
+Location.registerClass('Location');
+}
+//]]>
+</script>
+
+<script src="/HIS/WebResource.axd?d=fYmp9HOETHrUxgEVnYUAE91V_7uca5D6PZjZG6bRAUdAZII-c_X365mnDqMOpqXDY-C74cVv6Hoq7BcZ-msuwJ8RWIPdPESB-BWBi04ub501&amp;t=638628422640000000" type="text/javascript"></script>
+<div>
+
+	<input type="hidden" name="__VIEWSTATEGENERATOR" id="__VIEWSTATEGENERATOR" value="AA85B1E9" />
+	<input type="hidden" name="__SCROLLPOSITIONX" id="__SCROLLPOSITIONX" value="0" />
+	<input type="hidden" name="__SCROLLPOSITIONY" id="__SCROLLPOSITIONY" value="0" />
+</div>
+    <!-- REQUIRED -->
+    <script type="text/javascript">
+//<![CDATA[
+Sys.WebForms.PageRequestManager._initialize('ScriptManager1', 'form1', [], [], [], 90, '');
+//]]>
+</script>
+
+    <div class="stpl-login">
+        <div class="stpl-slider">
+            <div class="swiper-container">
+                <div class="logheader">
+                    <img id="imglogo" class="login-client-logo" src="Assets/login/logos/suvarna_logo1.png" style="border-width:0px;display: none" />
+                    <img id="ClientLogo2" class="login-client-logo2" src="Assets/login/logos/suvarna_logo2.png" style="border-width:0px;display: none" />
+                    <div style="display: flex; align-items: center; margin: 5px 20px 5px 20px; justify-content: space-between;">
+                        <div id="versiontext" class="versiontext" style="display:block;">SRI SRI HOLISTIC LIVE</div>
+                        <div id="ipaddressdiv" class="ipaddr" style="display:block;">
+                            <label>
+                                Your IP Address</label>
+                            <h3 id="ipaddress" style="margin: 0px; color: #2b6997; font-size: 15px;">
+                            </h3>
+                            
+                            </h3>
+                        </div>
+                    </div>
+                </div>
+                <div class="swiper-wrapper">
+                    <div class="swiper-slide">
+                        <div class="stpl-slide">
+                            <div class="slide-image">
+                                <img src="Assets/login/bg/SRISRI.png" id="DynamicImage" />
+                            </div>
+                            <div class="slide-content">
+                                <h1>
+                                    Seamless Patient Management</h1>
+                                <p>
+                                    Streamline patient journey with configurable workflow, customized alerts and intelligent
+                                    notifications</p>
+                                <a href="https://suvarna.co.in" target="_blank">explore</a>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="swiper-slide">
+                        <div class="stpl-slide">
+                            <div class="slide-image">
+                                <img src="Assets/login/stpl-EMRIntegration.jpg" />
+                            </div>
+                            <div class="slide-content">
+                                <h1>
+                                    Comprehensive EMR Integration</h1>
+                                <p>
+                                    Simplify clinical documentation and improve patient care with our advanced EMR powered
+                                    by Cinical Decsision Support System.</p>
+                                <a href="https://suvarna.co.in" target="_blank">explore</a>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="swiper-slide">
+                        <div class="stpl-slide">
+                            <div class="slide-image">
+                                <img src="Assets/login/stpl-MedicalRecords.jpg" />
+                            </div>
+                            <div class="slide-content">
+                                <h1>
+                                    Comprehensive Medical Records</h1>
+                                <p>
+                                    Access accurate and up-to-date medical histories with just a click. Empower healthcare
+                                    providers with organized, secure data.</p>
+                                <a href="https://suvarna.co.in" target="_blank">explore</a>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="swiper-slide">
+                        <div class="stpl-slide">
+                            <div class="slide-image">
+                                <img src="Assets/login/stpl-staf.jpg" />
+                            </div>
+                            <div class="slide-content">
+                                <h1>
+                                    Enhance Staff Productivity</h1>
+                                <p>
+                                    Configurable workflows, realtime alerts, smart notifications to optimize collaboration
+                                    across departments.</p>
+                                <a href="https://suvarna.co.in" target="_blank">explore</a>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="swiper-slide">
+                        <div class="stpl-slide">
+                            <div class="slide-image">
+                                <img src="Assets/login/stpl-BetterDecisions.jpg" />
+                            </div>
+                            <div class="slide-content">
+                                <h1>
+                                    Analytics and Insights for Better Decisions</h1>
+                                <p>
+                                    Make informed decisions with advanced analytics and reporting. Track performance,
+                                    optimize resources, and enhance patient outcomes.</p>
+                                <a href="https://suvarna.co.in" target="_blank">explore</a>
+                            </div>
+                        </div>
+                    </div>
+                    
+                         <div class="swiper-slide">
+                        <div class="stpl-slide">
+                            <div class="slide-image" style="    display: flex; flex-wrap: wrap;    gap: 14px;">
+                                <a href="https://nabh-portal-live.s3.ap-south-1.amazonaws.com/wp-content/uploads/2025/07/28094858/DH-HIS-A-2025-0001.pdf"><img src="Assets/login/logos/HIS-Advanced.png" /></a>
+                                     <a href="https://suvarna.co.in"><img src="Assets/login/logos/Suvarna_Technosoft_ABDM (1).png" /></a>  
+                                   <a href="https://nabh-portal-live.s3.ap-south-1.amazonaws.com/wp-content/uploads/2025/07/28094959/DH-EMR-A-2025-0001.pdf"><img src="Assets/login/logos/EMR-Advanced copy.png" /></a>
+                                         <a href="https://suvarna.co.in"><img src="Assets/login/logos/CMMI_LEVEL5.png" /></a>
+                                    <a href="https://nabh.co/software/suvarna-cms/"><img src="Assets/login/logos/CMS (1).png" /></a>
+                                
+                                   <a href="https://suvarna.co.in"><img src="Assets/login/logos/ISO2022.png" /></a>  
+                                   
+                            </div>
+                            <div class="slide-content">
+                                <h1>
+                                    Our Certifications</h1>
+                                <p>
+                                   India's first HIMS, EMR and CMS Solutions with NABH Advanced Level Certification and ABDM Compliance.</p>
+                                <a href="https://suvarna.co.in" target="_blank">explore</a>
+                            </div>
+                        </div>
+                    </div>
+                    <!-- Add Pagination -->
+                </div>
+                <div class="swiper-pagination">
+                </div>
+                <div class="swiper-button-next">
+                </div>
+                <div class="swiper-button-prev">
+                </div>
+            </div>
+        </div>
+
+
+
+
+
+
+
+
+        <div class="right_slider login-div">
+            <div class="container login-inner-div">
+              <div class="clientloginlogo" style="display: none;">
+                    <img src="Assets/login/logos/client_MRRCH_logo.PNG"></div>
+                         <h2 class="mrr-title" style="display: none;">
+                    Hospital Management System</h2>
+                <div id="loader" class="hidden loader-overlay">
+                    <div class="loader-text">
+                        Please wait...</div>
+                </div>
+                        <div class="login-credential clearfix">
+                         <ul class="clearfix">
+                         <li class="mrr-hide">
+                            <div class="logo-div">
+                                <img src="Assets/login/logos/uhwilogo.PNG" />
+                                <h1>
+                                    TONY THWAITES WING</h1>
+                            </div>
+                        </li>
+           <li class="mrr-hide">
+                            <div class="nfc_logo-div"> 
+                                <img src="Assets/login/logos/nfc.png" />
+                                <h3>
+                                    GOVERNMENT OF INDIA</h3>
+                                <h3>
+                                    DEPARTMENT OF ATOMIC ENERGY</h3>
+                                <h1>
+                                    NUCLEAR FUEL COMPLEX
+                                </h1>
+                                <p>
+                                    (An ISO 9001, 14001 & OHSAS 18001 Organization)</p>
+                            </div>
+                        </li>
+                      <li class="mrr-hide">
+                            <h1 class="uat">
+                                <span class="blink ">UAT </span>
+                            </h1>
+                        </li>     <li class="mrr-hide stpl-login-content" >
+                            <img src="Assets/login/lockicon.PNG" /><h2>
+                                Login Here</h2>
+                        </li>
+
+             <li class="stpl-logo">
+                            <img src="Assets/login/logos/suvarna_logo1.png" />
+                           
+                        </li>
+                <!-- LOGIN -->
+                <li id="login" class="block">
+                <ul>
+                   <li class="stpl-logintitle">
+                            <h3>
+                                Login to HIMS</h3>
+                        </li>
+                     
+                    <li class="sub">
+                        Secure authentication</li>
+                     <li class="txt-mrr">
+                    <label>
+                        User Name</label>
+                    <input name="txtUserName" type="text" id="txtUserName" tabindex="1" /></li>
+                    <li class="txt-mrr">
+                    <label>
+                        Password</label>
+                    <!--  <div style="position:relative">-->
+                    
+                    <div class="pwd-wrapper">
+                        <input name="loginPassword" type="password" id="loginPassword" tabindex="2" class="pwd-input" />
+                        <span class="pwd-eye su-eye-2" onclick="togglePasswordSU('loginPassword', this)">
+                        </span>
+                    </div></li>
+                    <!--  <span onclick="togglePwd('loginPassword', this)"
+          style="position:absolute; right:10px; top:14px; cursor:pointer;">
+        👁️
+    </span>
+</div>-->
+                    <li id="loginErr" class="error">
+                    </li>
+                    
+                    <li>
+                    </li>
+                    <li>
+                    <input type="submit" name="imgBtnLogin" value="Login" onclick="ShowLoaderClient();" id="imgBtnLogin" tabindex="3" class="login-btn" style="background: #1a2a6f !important;
+                        margin-top: 10px;" /></li>
+               </ul> </li>
+                <!-- FORCE CHANGE PASSWORD -->
+                
+              <li> <div id="forcePwd" class="block hidden">
+                    <h2>
+                        Change Password</h2>
+                    <p class="sub">
+                        For security reasons, update your credentials</p>
+                    <!-- Username carried forward -->
+                    <label>
+                        User Name</label>
+                    <input name="txtForceUser" type="text" readonly="readonly" id="txtForceUser" />
+                    <label>
+                        New Password</label>
+                    
+                    <div class="pwd-wrapper">
+                        <input name="newPwd" type="password" id="newPwd" class="pwd-input" onkeyup="checkPasswordStrength(this.value, &#39;force&#39;)" />
+                        <span class="pwd-eye su-eye-2" onclick="togglePasswordSU('newPwd', this)">
+                        </span>
+                    </div>
+                    <div id="pwdStrength_force" class="pwd-strength hidden">
+                        <div class="pwd-bar">
+                            <span></span><span></span><span></span>
+                        </div>
+                        <div class="pwd-text">
+                            Weak</div>
+                    </div>
+                    <label>
+                        Confirm Password</label>
+                    
+                    <div class="pwd-wrapper">
+                        <input name="confirmPwd" type="password" id="confirmPwd" class="pwd-input" />
+                        <span class="pwd-eye su-eye-2" onclick="togglePasswordSU('confirmPwd', this)">
+                        </span>
+                    </div>
+                    <div id="pwdErr" class="error">
+                    </div>
+                    <!-- Password policy -->
+                    
+                    <label>
+                        Transaction Password</label>
+                    
+                    <div class="pwd-wrapper">
+                        <input name="txnPwd" type="password" id="txnPwd" class="pwd-input" />
+                        <span class="pwd-eye su-eye-2" onclick="togglePasswordSU('txnPwd', this)">
+                        </span>
+                    </div>
+                    <div id="txnErr" class="error">
+                    </div>
+                    <!-- Visible client button -->
+                    <button type="button" onclick="submitForcePassword()">
+                        Submit</button>
+                    <!-- Hidden server button -->
+                    <input type="submit" name="btnSubmitForcePwd" value="" id="btnSubmitForcePwd" style="display: none;" />
+                    <div class="back" onclick="backToLogin()">
+                        ← Back to Login</div>
+                </div></li> 
+                <!-- SMS OTP -->
+                 <li>  <div id="smsOtp" class="block hidden">
+                    <h2>
+                        Verify OTP</h2>
+                    <span id="lblOtpInfo" class="sub"></span>
+                    <div class="otp-box">
+                        <input name="smsOtp0" type="text" maxlength="1" id="smsOtp0" oninput="otpHandler(this,0,event,&#39;sms&#39;)" onkeydown="otpHandler(this,0,event,&#39;sms&#39;)" />
+                        <input name="smsOtp1" type="text" maxlength="1" id="smsOtp1" oninput="otpHandler(this,1,event,&#39;sms&#39;)" onkeydown="otpHandler(this,1,event,&#39;sms&#39;)" />
+                        <input name="smsOtp2" type="text" maxlength="1" id="smsOtp2" oninput="otpHandler(this,2,event,&#39;sms&#39;)" onkeydown="otpHandler(this,2,event,&#39;sms&#39;)" />
+                        <input name="smsOtp3" type="text" maxlength="1" id="smsOtp3" oninput="otpHandler(this,3,event,&#39;sms&#39;)" onkeydown="otpHandler(this,3,event,&#39;sms&#39;)" />
+                        <input name="smsOtp4" type="text" maxlength="1" id="smsOtp4" oninput="otpHandler(this,4,event,&#39;sms&#39;)" onkeydown="otpHandler(this,4,event,&#39;sms&#39;)" />
+                        <input name="smsOtp5" type="text" maxlength="1" id="smsOtp5" oninput="otpHandler(this,5,event,&#39;sms&#39;)" onkeydown="otpHandler(this,5,event,&#39;sms&#39;)" />
+                    </div>
+                    <input type="submit" name="btnVerifyOtp" value="Verify OTP" id="btnVerifyOtp" style="display: none;" />
+                    <div id="smsErr" class="error">
+                    </div>
+                    <div class="back" onclick="backToLogin()">
+                        ← Back to Login</div>
+                </div></li> 
+                
+                <!-- TOTP -->
+              <li> <div id="totp" class="block hidden">
+                    <h2>
+                        Authenticator Verification</h2>
+                    <p class="sub">
+                        Enter code from Authenticator App</p>
+                    <div class="qr" id="qrBlock">
+                        <img id="totpQrImg" alt="Scan QR with Authenticator" />
+                        <p class="sub">
+                            Scan this QR using Google Authenticator</p>
+                    </div>
+                    <div class="otp-box">
+                        <input name="totpOtp0" type="text" maxlength="1" id="totpOtp0" oninput="otpHandler(this,0,event,&#39;totp&#39;)" onkeydown="otpHandler(this,0,event,&#39;totp&#39;)" />
+                        <input name="totpOtp1" type="text" maxlength="1" id="totpOtp1" oninput="otpHandler(this,1,event,&#39;totp&#39;)" onkeydown="otpHandler(this,1,event,&#39;totp&#39;)" />
+                        <input name="totpOtp2" type="text" maxlength="1" id="totpOtp2" oninput="otpHandler(this,2,event,&#39;totp&#39;)" onkeydown="otpHandler(this,2,event,&#39;totp&#39;)" />
+                        <input name="totpOtp3" type="text" maxlength="1" id="totpOtp3" oninput="otpHandler(this,3,event,&#39;totp&#39;)" onkeydown="otpHandler(this,3,event,&#39;totp&#39;)" />
+                        <input name="totpOtp4" type="text" maxlength="1" id="totpOtp4" oninput="otpHandler(this,4,event,&#39;totp&#39;)" onkeydown="otpHandler(this,4,event,&#39;totp&#39;)" />
+                        <input name="totpOtp5" type="text" maxlength="1" id="totpOtp5" oninput="otpHandler(this,5,event,&#39;totp&#39;)" onkeydown="otpHandler(this,5,event,&#39;totp&#39;)" />
+                    </div>
+                    <input type="submit" name="btnVerifyTOtp" value="Verify OTP" id="btnVerifyTOtp" style="display: none;" />
+                    <div id="totpErr" class="error">
+                    </div>
+                    <div class="link">
+                        <a onclick="ShowLoaderTrouble_Click();" id="lnkHavingTrouble" href="javascript:__doPostBack(&#39;lnkHavingTrouble&#39;,&#39;&#39;)">
+                                Having trouble with Authenticator App?
+                        </a>
+                    </div>
+                    <div class="back" onclick="backToLogin()">
+                        ← Back to Login</div>
+                </div></li> 
+                <!-- FORGOT PASSWORD -->
+              <li> <div id="forgotPwd" class="block hidden">
+                    <h2 style="margin-bottom: 4px;">
+                        Forgot Password</h2>
+                    <p class="sub hidden" id="fpInfoMsg">
+                        Enter your User Name to receive OTP
+                    </p>
+                    <label>
+                        User Name</label><input name="txtFpUser" type="text" readonly="readonly" id="txtFpUser" />
+                    <label>
+                        Registered Mobile / Email</label>
+                    <input name="txtFpContact" type="text" readonly="readonly" id="txtFpContact" />
+                    
+                    <input type="submit" name="fpSendBtn" value="Send OTP" onclick="ShowLoaderTrouble_Click();" id="fpSendBtn" class="login-btn" style="margin-bottom: 8px;" />
+                    <div id="fpOtpBlock" class="hidden">
+                        <p class="sub">
+                            Enter the 6-digit OTP</p>
+                        <div class="otp-box">
+                            <input name="fpOtp0" type="text" maxlength="1" id="fpOtp0" oninput="otpHandler(this,0,event,&#39;fp&#39;)" onkeydown="otpHandler(this,0,event,&#39;fp&#39;)" />
+                            <input name="fpOtp1" type="text" maxlength="1" id="fpOtp1" oninput="otpHandler(this,1,event,&#39;fp&#39;)" onkeydown="otpHandler(this,1,event,&#39;fp&#39;)" />
+                            <input name="fpOtp2" type="text" maxlength="1" id="fpOtp2" oninput="otpHandler(this,2,event,&#39;fp&#39;)" onkeydown="otpHandler(this,2,event,&#39;fp&#39;)" />
+                            <input name="fpOtp3" type="text" maxlength="1" id="fpOtp3" oninput="otpHandler(this,3,event,&#39;fp&#39;)" onkeydown="otpHandler(this,3,event,&#39;fp&#39;)" />
+                            <input name="fpOtp4" type="text" maxlength="1" id="fpOtp4" oninput="otpHandler(this,4,event,&#39;fp&#39;)" onkeydown="otpHandler(this,4,event,&#39;fp&#39;)" />
+                            <input name="fpOtp5" type="text" maxlength="1" id="fpOtp5" oninput="otpHandler(this,5,event,&#39;fp&#39;)" onkeydown="otpHandler(this,5,event,&#39;fp&#39;)" />
+                        </div>
+                        <div id="fpTimer" class="timer">
+                        </div>
+                        <div id="fpErr" class="error">
+                        </div>
+                    </div>
+                    <input type="submit" name="btnVerifyforget" value="Verify OTP" id="btnVerifyforget" style="display: none;" />
+                    <div id="fpPwdBlock" class="hidden">
+                        <label>
+                            New Password</label>
+                        
+                        
+                        <div class="pwd-wrapper">
+                            <input name="fpNewPwd" type="password" id="fpNewPwd" class="pwd-input" onkeyup="checkPasswordStrength(this.value, &#39;forgot&#39;)" />
+                            <span class="pwd-eye su-eye-2" onclick="togglePasswordSU('fpNewPwd', this)">
+                            </span>
+                        </div>
+                        <!-- Password Strength Meter -->
+                        <div id="pwdStrength_forgot" class="pwd-strength hidden">
+                            <div class="pwd-bar">
+                                <span></span><span></span><span></span>
+                            </div>
+                            <div class="pwd-text">
+                                Weak</div>
+                        </div>
+                        <label>
+                            Confirm Password</label>
+                        
+                        
+                        <div class="pwd-wrapper">
+                            <input name="fpConfirmPwd" type="password" id="fpConfirmPwd" class="pwd-input" />
+                            <span class="pwd-eye su-eye-2" onclick="togglePasswordSU('fpConfirmPwd', this)">
+                            </span>
+                        </div>
+                        <!-- ✅ ERROR SHOWN JUST BELOW CONFIRM PASSWORD -->
+                        <div id="fpPwdErr" class="error">
+                        </div>
+                        <div style="display: flex;">
+                            <div style="display: flex;">
+                                <input id="chkSameTxnPwd" type="checkbox" name="chkSameTxnPwd" onclick="toggleTxnPwd();" /><label for="chkSameTxnPwd"> Same as Password</label>
+                            </div>
+                            <div style="display: flex;">
+                                <input id="chkResetTotp" type="checkbox" name="chkResetTotp" /><label for="chkResetTotp"> Reset TOTP (Authenticator App)</label>
+                            </div>
+                        </div>
+                        <!-- Password Policy -->
+                        
+                        <button type="button" onclick="resetPassword()">
+                            Change Password</button>
+                        <input type="submit" name="btnResetPassword" value="" id="btnResetPassword" style="display: none;" />
+                        <input type="submit" name="btnresendotp" value="" id="btnresendotp" style="display: none;" />
+                    </div>
+                    <div class="back" onclick="backToLogin()">
+                        ← Back to Login</div>
+                </div></li> 
+                <!-- LOCATION SELECTION -->
+              <li> <div id="locationBlock" class="block hidden">
+                    
+                    <h2>
+                        Select Location</h2>
+                    <p class="sub">
+                        Choose your working location</p>
+                    <label>
+                        Select your location
+                    </label>
+                    <select name="ddlUserLocation" id="ddlUserLocation" tabindex="4" title="Location" class="location-ddl" onkeypress="return OnChng(event);" style="width:100%;">
+
+</select>
+                    
+                    <div id="locErr" class="error" style="margin: 5px 0px;">
+                    </div>
+                    <input type="submit" name="btnUserOk" value="Continue" onclick="return validateLocation();" id="btnUserOk" tabindex="5" class="login-btn" style="background: #1a2a6f !important; margin: 8px 0px;" />
+                    <div class="back" onclick="backToLogin()">
+                        ← Back to Login</div>
+                    <input type="hidden" name="hdnUserID" id="hdnUserID" />
+                    <input type="hidden" name="hdndatetime" id="hdndatetime" />
+                    <input type="hidden" name="hdnotpusercd" id="hdnotpusercd" />
+                    <input type="hidden" name="hdnotpusername" id="hdnotpusername" />
+                    <input type="hidden" name="hdnotpemailid" id="hdnotpemailid" />
+                    <input type="hidden" name="hdnotpmobileno" id="hdnotpmobileno" />
+                    <input type="hidden" name="hdnotptwofactor" id="hdnotptwofactor" />
+                    <input type="hidden" name="hdnTimeZone" id="hdnTimeZone" />
+                    <input type="hidden" name="hdnTimeZoneId" id="hdnTimeZoneId" />
+                    <input type="hidden" name="istotpactivated" id="istotpactivated" />
+                    <input type="hidden" name="twofactortype" id="twofactortype" />
+                    <input type="hidden" name="hdnTotpQr" id="hdnTotpQr" />
+                    <input type="hidden" name="hdnTotpBypass" id="hdnTotpBypass" value="N" />
+                    <input type="hidden" name="passwordpolicy" id="passwordpolicy" value="STRONG" />
+                    <input type="hidden" name="hdnUsername" id="hdnUsername" />
+                    <input type="hidden" name="hdnpwdhistory" id="hdnpwdhistory" />
+                    <input type="hidden" name="runquery" id="runquery" value="SELECT TOP 1 CLIENT_NAME FROM ORGANIZATION ;" />
+                    <input type="hidden" name="hdnclientIPaddress" id="hdnclientIPaddress" value="152.57.145.254" />
+                    <input type="hidden" name="hdnOtpRemaining" id="hdnOtpRemaining" value="0" />
+                    <input type="hidden" name="hdnEmrLoginUserName" id="hdnEmrLoginUserName" />
+                    <input type="hidden" name="hdnEmrUserID" id="hdnEmrUserID" />
+                    <input type="hidden" name="hdnIsMulLoc" id="hdnIsMulLoc" value="Y" />
+                    
+                </div></li> 
+              </ul>
+              <div class="su_logo1">
+              <label>Version 6.6.0.6 | @ 2026 Suvarna Technosoft Pvt. Ltd</label>
+              <img src="Assets/login/logos/suvarna_logo1.png" />
+              </div>
+                  <div class="su-socialmedia">
+                    <a href="https://www.facebook.com/SuvarnaTechnosoft"><img src="Assets/login/logos/facebook.png" /></a>
+                      <a href="https://www.instagram.com/suvarnatechnosft"><img src="Assets/login/logos/social.png" /></a>
+                       <a href="https://www.linkedin.com/company/suvarna-technosoft"><img src="Assets/login/logos/linkedin.png" /></a>
+                         <a href="https://x.com/LtdSuvarna"><img src="Assets/login/logos/twitter.png" /></a>
+                    </div>
+              </div>
+            </div>
+        </div>
+    </div>
+    
+
+<script type="text/javascript">
+//<![CDATA[
+
+theForm.oldSubmit = theForm.submit;
+theForm.submit = WebForm_SaveScrollPositionSubmit;
+
+theForm.oldOnSubmit = theForm.onsubmit;
+theForm.onsubmit = WebForm_SaveScrollPositionOnSubmit;
+WebForm_AutoFocus('txtUserName');//]]>
+</script>
+</form>
+    <script>
+        var swiper = new Swiper('.swiper-container', {
+            pagination: '.swiper-pagination',
+            //direction: 'horizantal',
+            slidesPerView: 1,
+            //paginationClickable: true,
+            spaceBetween: 30,
+            //mousewheelControl: true,
+            //keyboardControl: true,
+            nextButton: '.swiper-button-next',
+            prevButton: '.swiper-button-prev',
+            loop: true,
+
+            autoplay: 3000
+        });
+    </script>
+</body>
+</html>

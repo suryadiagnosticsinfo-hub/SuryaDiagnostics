@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Print Report - Surya Diagnostics</title>
+    <link rel="icon" type="image/png" href="favicon.png">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+
+    <script>
+        const firebaseConfig = {
+            apiKey: "AIzaSyCMKwsWom6EmgeHPFAxWkwfXCHuOTHuPFE",
+            authDomain: "suryadiagnostics-b490e.firebaseapp.com",
+            projectId: "suryadiagnostics-b490e",
+            storageBucket: "suryadiagnostics-b490e.firebasestorage.app",
+            messagingSenderId: "42628409439",
+            appId: "1:42628409439:web:bd202938e148ba84d8d3ea",
+            measurementId: "G-M85T6BW7KC"
+        };
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.firestore();
+    </script>
+
+    <style>
+        body { font-family: Arial, sans-serif; background-color: #f3f4f6; }
+        .page {
+            width: 210mm;
+            min-height: 297mm;
+            margin: 10mm auto;
+            background: white;
+            padding: 15mm;
+            box-shadow: 0 0 10px rgba(0,0,0,0.1);
+            position: relative;
+        }
+        .navy-text { color: #123B67; }
+        .border-navy { border-color: #123B67; }
+
+        .watermark {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            opacity: 0.05;
+            width: 120mm;
+            z-index: 0;
+            pointer-events: none;
+        }
+
+        .content-layer {
+            position: relative;
+            z-index: 10;
+        }
+
+        @media print {
+            body { background-color: white; margin: 0; }
+            .page {
+                margin: 0;
+                box-shadow: none;
+                width: 100%;
+                min-height: 100vh;
+                padding: 10mm;
+            }
+            .no-print { display: none; }
+            @page { size: A4; margin: 0; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="no-print text-center p-4 bg-gray-800 text-white font-bold fixed w-full top-0 z-50">
+        Generating Report... If print dialog doesn't open, <button onclick="window.print()" class="underline text-blue-300">Click Here to Print</button>
+    </div>
+
+    <div class="page mt-16" id="reportPage">
+
+        <!-- Watermark -->
+        <img id="watermarkImg" src="favicon.png" class="watermark hidden">
+
+        <div class="content-layer">
+
+            <!-- Type (Original/Duplicate) -->
+            <div id="docType" class="text-center font-bold text-gray-400 tracking-widest mb-2"></div>
+
+            <!-- Header (Letterhead Graphic + QR Code) -->
+            <div id="headerSection" class="flex justify-between items-center border-b-2 border-navy pb-3 mb-4">
+                <img src="surya_letterhead.jpg" class="h-20 w-auto object-contain" alt="Surya Diagnostics Header">
+                <div id="qrcode" class="border p-1 bg-white"></div>
+            </div>
+
+            <!-- Patient Details Box -->
+            <div class="border-2 border-navy rounded p-3 mb-6 flex justify-between text-sm">
+                <div class="w-1/2">
+                    <p class="mb-1"><span class="font-bold inline-block w-24">Patient ID</span>: <span id="pId" class="font-bold"></span></p>
+                    <p class="mb-1"><span class="font-bold inline-block w-24">Patient Name</span>: <span id="pName"></span></p>
+                    <p class="mb-1"><span class="font-bold inline-block w-24">Age / Gender</span>: <span id="pAgeGender"></span></p>
+                </div>
+                <div class="w-1/2 text-right">
+                    <p class="mb-1"><span class="font-bold">Sample Date</span>: <span id="pDate"></span></p>
+                    <p class="mb-1 mt-6"><span class="font-bold">Referred By</span>: <span id="pDoctor"></span></p>
+                </div>
+            </div>
+
+            <h3 class="text-center text-lg font-bold navy-text bg-gray-100 py-1 mb-6 border-y border-gray-300">LABORATORY REPORT</h3>
+
+            <!-- Test Results -->
+            <div id="resultsContainer"></div>
+
+            <!-- Footer Section (Official Seal & Signatures) -->
+            <div class="mt-16 pt-4 flex justify-between items-end relative">
+                <p class="text-xs text-gray-400 italic">*** Thank you for choosing Surya Diagnostics ***</p>
+                <div class="text-center relative">
+                    <img src="surya_seal.png" class="w-24 h-24 absolute -top-12 left-1/2 transform -translate-x-1/2 opacity-90 pointer-events-none" alt="Official Seal">
+                    <p class="font-bold navy-text border-t-2 border-navy pt-2 px-6 text-sm relative z-10">Lab-Incharge / Authorized Signatory</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const urlParams = new URLSearchParams(window.location.search);
+        const patientId = urlParams.get('id');
+        const selectedTests = urlParams.get('tests') ? urlParams.get('tests').split(',') : [];
+        const header = urlParams.get('header') === 'true';
+        const watermark = urlParams.get('watermark') === 'true';
+        const type = urlParams.get('type') || 'ORIGINAL';
+
+        document.getElementById('docType').innerText = type;
+
+        if (header) {
+            document.getElementById('headerSection').classList.remove('hidden');
+            const link = window.location.origin + "/report.html?id=" + patientId + "&token=fallback";
+            new QRCode(document.getElementById("qrcode"), {
+                text: link,
+                width: 70,
+                height: 70
+            });
+        }
+
+        if (watermark) {
+            document.getElementById('watermarkImg').classList.remove('hidden');
+        }
+
+        async function fetchAndRender() {
+            if (!patientId) { alert("Invalid Request"); return; }
+
+            try {
+                const doc = await db.collection('reports').doc(patientId).get();
+                if (!doc.exists) { alert("Report not found!"); return; }
+
+                const data = doc.data();
+
+                document.getElementById('pId').innerText = "#" + data.patientId;
+                document.getElementById('pName').innerText = data.name;
+                document.getElementById('pAgeGender').innerText = data.age + " / " + data.gender;
+                document.getElementById('pDate').innerText = new Date(data.updatedAt).toLocaleString();
+                document.getElementById('pDoctor').innerText = data.referringDoctor || "SELF";
+
+                let html = "";
+
+                data.tests.forEach(test => {
+                    // Skip if not in selected tests (and if selectedTests isn't empty)
+                    if (selectedTests.length > 0 && !selectedTests.includes(test.testName)) return;
+
+                    html += `
+                        <div class="mb-6 page-break-inside-avoid">
+                            <h4 class="font-bold navy-text text-md mb-2 border-b border-gray-300 pb-1 uppercase">${test.testName}</h4>
+                            <table class="w-full text-sm mb-4">
+                                <thead>
+                                    <tr class="text-left text-gray-600 border-b-2">
+                                        <th class="py-2 font-bold w-2/5">Test Description</th>
+                                        <th class="py-2 font-bold w-1/5">Result Value</th>
+                                        <th class="py-2 font-bold w-1/5">Units</th>
+                                        <th class="py-2 font-bold w-1/5">Reference Range</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                    `;
+
+                    if (test.parameters && test.parameters.length > 0) {
+                        test.parameters.forEach(p => {
+                            const isLowOrHigh = false; // Add logic here if needed based on numbers
+                            const valColor = isLowOrHigh ? "text-red-600 font-bold" : "font-bold text-gray-900";
+                            html += `
+                                <tr class="border-b border-gray-100">
+                                    <td class="py-2 text-gray-800">${p.parameterName}</td>
+                                    <td class="py-2 ${valColor}">${p.resultValue}</td>
+                                    <td class="py-2 text-gray-500">${p.unit}</td>
+                                    <td class="py-2 text-gray-500 text-xs">${p.referenceRange}</td>
+                                </tr>
+                            `;
+                        });
+                    }
+
+                    html += `</tbody></table></div>`;
+                });
+
+                document.getElementById('resultsContainer').innerHTML = html;
+
+                // Trigger print dialog after a short delay for rendering
+                setTimeout(() => {
+                    window.print();
+                }, 800);
+
+            } catch (e) {
+                alert("Error loading report: " + e.message);
+            }
+        }
+
+        fetchAndRender();
+    </script>
+</body>
+</html>

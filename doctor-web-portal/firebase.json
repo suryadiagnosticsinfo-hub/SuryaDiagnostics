@@ -1,0 +1,37 @@
+{
+  "firestore": {
+    "rules": "firestore.rules"
+  },
+  "hosting": {
+    "public": "public",
+    "ignore": [
+      "firebase.json",
+      "**/.*",
+      "**/node_modules/**",
+      "**/*.apk",
+      "**/*.exe",
+      "**/*.zip",
+      "**/*.bin"
+    ],
+    "headers": [
+      {
+        "source": "**/*.html",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "no-cache, no-store, must-revalidate"
+          }
+        ]
+      }
+    ],
+    "cleanUrls": true,
+    "trailingSlash": false,
+    "rewrites": [
+      { "source": "/admin", "destination": "/admin.html" },
+      { "source": "/doctor", "destination": "/doctor.html" },
+      { "source": "/patient", "destination": "/patient.html" },
+      { "source": "/report", "destination": "/report.html" },
+      { "source": "/print", "destination": "/print.html" }
+    ]
+  }
+}

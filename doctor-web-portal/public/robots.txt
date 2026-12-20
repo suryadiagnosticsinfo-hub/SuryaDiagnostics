@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://suryadiagnostics-b490e.web.app/sitemap.xml

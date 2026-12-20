@@ -1,0 +1,30 @@
+# Block AI Crawlers & Scrapers from indexing or reading Admin Portal
+User-agent: GPTBot
+Disallow: /
+
+User-agent: ChatGPT-User
+Disallow: /
+
+User-agent: Google-Extended
+Disallow: /
+
+User-agent: CCBot
+Disallow: /
+
+User-agent: AnthropicBot
+Disallow: /
+
+User-agent: ClaudeBot
+Disallow: /
+
+User-agent: PerplexityBot
+Disallow: /
+
+# Allow Googlebot to fetch admin.html so it can read X-Robots-Tag noindex header and remove it from search
+User-agent: Googlebot
+Allow: /admin.html
+
+# Block general search engines from indexing admin.html
+User-agent: *
+Disallow: /admin.html
+Disallow: /admin

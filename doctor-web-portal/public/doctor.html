@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SURYA DIAGNOSTICS - Doctor Referral & Revenue Portal</title>
+    <link rel="icon" type="image/png" href="favicon.png">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <!-- Firebase App (Compat) & Firestore (Compat) -->
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
+    <style>
+        body { background-color: #F8FAFC; }
+        .navy-bg { background-color: #0B2545; }
+        .navy-text { color: #0B2545; }
+    </style>
+</head>
+<body class="font-sans antialiased text-gray-800 min-h-screen flex flex-col justify-between">
+
+    <!-- Header Navigation -->
+    <nav class="navy-bg text-white p-4 shadow-md flex justify-between items-center border-b-2 border-indigo-600">
+        <div class="text-xl font-bold flex items-center gap-2">
+            <span>🩺 SURYA DIAGNOSTICS</span>
+            <span class="text-xs text-indigo-200 font-normal hidden sm:inline">• Doctor Referral & Revenue Portal</span>
+        </div>
+    </nav>
+
+    <!-- Main Doctor Portal Workspace -->
+    <main class="max-w-6xl mx-auto w-full p-4 md:p-6 flex-1">
+
+        <!-- Header Banner -->
+        <div class="bg-gradient-to-r from-blue-900 to-indigo-950 text-white p-6 rounded-2xl shadow-xl mb-6 flex flex-col md:flex-row justify-between items-center gap-4">
+            <div>
+                <h1 class="text-2xl font-bold flex items-center gap-2">
+                    <span>🩺 Referring Doctor Revenue & Referral Analytics</span>
+                </h1>
+                <p class="text-xs text-indigo-200 mt-1">Dedicated Doctor View • Track patient referral volume, billing revenue & incentive breakdown</p>
+            </div>
+            <div class="bg-indigo-900/60 p-3 rounded-xl border border-indigo-700 text-center">
+                <span class="text-[10px] text-indigo-300 font-bold uppercase block">LOCATION</span>
+                <span class="text-sm font-bold text-white">PRODDATUR CENTRAL LAB</span>
+            </div>
+        </div>
+
+        <!-- Doctor Filter Controls -->
+        <div class="bg-white border border-gray-200 rounded-2xl p-5 shadow-sm mb-6">
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-4 text-xs">
+                <div>
+                    <label class="block font-bold text-gray-700 mb-1">SEARCH / SELECT DOCTOR NAME</label>
+                    <input type="text" id="docSearchInput" onkeyup="filterDoctorPortalData()" placeholder="Enter Doctor Name (e.g. SELF, DR. NAGA)" class="w-full border-2 border-indigo-200 focus:border-indigo-600 p-2.5 rounded-xl font-bold uppercase text-indigo-900">
+                </div>
+                <div>
+                    <label class="block font-bold text-gray-700 mb-1">DATE RANGE FILTER</label>
+                    <select id="docDateSelect" onchange="filterDoctorPortalData()" class="w-full border-2 border-indigo-200 focus:border-indigo-600 p-2.5 rounded-xl font-bold text-indigo-900 bg-white">
+                        <option value="ALL">📅 All Time</option>
+                        <option value="TODAY">Today</option>
+                        <option value="YESTERDAY">Yesterday</option>
+                        <option value="THIS_MONTH" selected>This Month</option>
+                        <option value="PREVIOUS_MONTH">Previous Month</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block font-bold text-gray-700 mb-1">EST. INCENTIVE RATE (%)</label>
+                    <input type="number" id="docIncentiveRate" value="10" onchange="filterDoctorPortalData()" onkeyup="filterDoctorPortalData()" class="w-full border-2 border-indigo-200 focus:border-indigo-600 p-2.5 rounded-xl font-bold text-purple-900 bg-purple-50">
+                </div>
+                <div class="flex items-end">
+                    <button onclick="exportDoctorStatementPdf()" class="w-full bg-emerald-700 hover:bg-emerald-800 text-white font-bold py-2.5 rounded-xl text-xs shadow flex items-center justify-center gap-1 transition">
+                        🖨️ Export Doctor Statement PDF
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Private Doctor Banner (Visible when opened with ?doc=NAME) -->
+        <div id="docLockedBanner" class="hidden bg-emerald-100 text-emerald-900 border border-emerald-300 font-bold p-3 rounded-xl text-xs text-center shadow-sm mb-4">
+            🔒 PRIVATE DOCTOR STATEMENT - LOCKED
+        </div>
+
+        <!-- KPI Cards -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+            <div class="bg-white p-5 rounded-2xl shadow-sm border border-gray-200">
+                <div class="text-3xl font-extrabold navy-text" id="kpiPatientCount">0</div>
+                <div class="text-xs text-gray-500 font-bold uppercase tracking-wider mt-1">Referred Patient Volume</div>
+            </div>
+            <div class="bg-white p-5 rounded-2xl shadow-sm border border-gray-200">
+                <div class="text-3xl font-extrabold text-emerald-700" id="kpiTotalRevenue">₹ 0.00</div>
+                <div class="text-xs text-emerald-700 font-bold uppercase tracking-wider mt-1">Total Referral Revenue</div>
+            </div>
+            <div class="bg-white p-5 rounded-2xl shadow-sm border border-gray-200">
+                <div class="text-3xl font-extrabold text-purple-900" id="kpiTotalIncentive">₹ 0.00</div>
+                <div class="text-xs text-purple-700 font-bold uppercase tracking-wider mt-1">Est. Doctor Incentive</div>
+            </div>
+        </div>
+
+        <!-- Detailed Patient Table Card -->
+        <div class="bg-white border border-gray-200 rounded-2xl shadow-sm overflow-hidden mb-8">
+            <div class="p-4 bg-gray-50 border-b flex justify-between items-center">
+                <h2 class="font-bold text-sm navy-text flex items-center gap-2">
+                    <span>📋 Patient Referral Breakdown</span>
+                </h2>
+                <span id="activeDocBadge" class="bg-indigo-100 text-indigo-900 text-xs font-bold px-3 py-1 rounded-full border border-indigo-300">Doctor: ALL</span>
+            </div>
+
+            <div id="printAreaContainer" class="p-6">
+                <table class="w-full text-left text-xs border-collapse">
+                    <thead class="bg-indigo-900 text-white font-bold uppercase">
+                        <tr>
+                            <th class="p-2.5 border text-center w-12">S.No</th>
+                            <th class="p-2.5 border">Bill / Patient ID</th>
+                            <th class="p-2.5 border">Patient Name</th>
+                            <th class="p-2.5 border">Date</th>
+                            <th class="p-2.5 border">Referred Lab Tests</th>
+                            <th class="p-2.5 border text-right">Bill Amount (₹)</th>
+                            <th class="p-2.5 border text-right">Est. Incentive (₹)</th>
+                        </tr>
+                    </thead>
+                    <tbody id="doctorTableBody">
+                        <tr>
+                            <td colspan="7" class="p-6 text-center text-gray-400 font-bold">Loading Doctor Referral records...</td>
+                        </tr>
+                    </tbody>
+                    <tfoot class="bg-indigo-50 font-bold border-t-2 border-indigo-900 text-xs">
+                        <tr>
+                            <td colspan="5" class="p-3 border text-right navy-text">GRAND TOTAL:</td>
+                            <td class="p-3 border text-right text-emerald-800 text-sm" id="footTotalRev">₹ 0.00</td>
+                            <td class="p-3 border text-right text-purple-900 text-sm" id="footTotalInc">₹ 0.00</td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+        </div>
+    </main>
+
+    <!-- Footer -->
+    <footer class="text-center text-xs text-gray-500 p-4 border-t border-gray-200">
+        Surya Diagnostics • Dedicated Doctor Portal • PRODDATUR
+    </footer>
+
+    <!-- Firebase Logic -->
+    <script>
+        const firebaseConfig = {
+            apiKey: "AIzaSyCMKwsWom6EmgeHPFAxWkwfXCHuOTHuPFE",
+            authDomain: "suryadiagnostics-b490e.firebaseapp.com",
+            projectId: "suryadiagnostics-b490e",
+            storageBucket: "suryadiagnostics-b490e.firebasestorage.app",
+            messagingSenderId: "42628409439",
+            appId: "1:42628409439:web:bd202938e148ba84d8d3ea",
+            measurementId: "G-M85T6BW7KC"
+        };
+
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.firestore();
+
+        let allDoctorReports = [];
+        let lockedDoctorName = null;
+
+        async function loadDoctorPortalData() {
+            try {
+                const snapshot = await db.collection('reports').get();
+                allDoctorReports = [];
+                snapshot.forEach(doc => {
+                    allDoctorReports.push(doc.data());
+                });
+                filterDoctorPortalData();
+            } catch (e) {
+                console.error("Error loading doctor data:", e);
+                document.getElementById('doctorTableBody').innerHTML = `<tr><td colspan="7" class="p-6 text-center text-red-500 font-bold">Error loading doctor records: ${e.message}</td></tr>`;
+            }
+        }
+
+        function filterDoctorPortalData() {
+            const searchDoc = lockedDoctorName ? lockedDoctorName.toLowerCase() : document.getElementById('docSearchInput').value.trim().toLowerCase();
+            const dateMode = document.getElementById('docDateSelect').value;
+            const incentiveRate = parseFloat(document.getElementById('docIncentiveRate').value) || 10;
+            const tbody = document.getElementById('doctorTableBody');
+
+            const now = new Date();
+            let startMs = null;
+            if (dateMode === 'TODAY') {
+                startMs = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0).getTime();
+            } else if (dateMode === 'YESTERDAY') {
+                const y = new Date(now.getTime() - 86400000);
+                startMs = new Date(y.getFullYear(), y.getMonth(), y.getDate(), 0, 0, 0, 0).getTime();
+            } else if (dateMode === 'THIS_MONTH') {
+                startMs = new Date(now.getFullYear(), now.getMonth(), 1, 0, 0, 0, 0).getTime();
+            } else if (dateMode === 'PREVIOUS_MONTH') {
+                startMs = new Date(now.getFullYear(), now.getMonth() - 1, 1, 0, 0, 0, 0).getTime();
+            }
+
+            let filtered = [];
+            allDoctorReports.forEach(data => {
+                if (startMs !== null && data.updatedAt && data.updatedAt < startMs) return;
+
+                const docName = (data.referringDoctor || "SELF").trim().toUpperCase();
+
+                // STRICT PRIVATE LOCK: If opened via private link (?doc=NAGA), ONLY match NAGA!
+                if (lockedDoctorName) {
+                    if (docName !== lockedDoctorName) return;
+                } else if (searchDoc) {
+                    if (!docName.toLowerCase().includes(searchDoc)) return;
+                }
+
+                const billNet = data.netAmount || 250;
+                const testsString = (data.tests && Array.isArray(data.tests) && data.tests.length > 0)
+                    ? data.tests.map(t => t.testName).join(', ')
+                    : 'Lab Tests';
+                const dateStr = data.updatedAt ? new Date(data.updatedAt).toLocaleDateString('en-GB') : new Date().toLocaleDateString('en-GB');
+
+                filtered.push({
+                    docName: docName,
+                    patientId: data.patientId,
+                    name: data.name,
+                    age: data.age || '-',
+                    gender: data.gender || '-',
+                    date: dateStr,
+                    tests: testsString,
+                    netAmount: billNet,
+                    incentive: Math.round((billNet * incentiveRate) / 100)
+                });
+            });
+
+            document.getElementById('activeDocBadge').innerText = lockedDoctorName ? `Doctor: DR. ${lockedDoctorName}` : (searchDoc ? `Doctor: ${searchDoc.toUpperCase()}` : "Doctor: ALL");
+
+            if (filtered.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="7" class="p-6 text-center text-gray-400 font-bold">No doctor referral records found.</td></tr>`;
+                document.getElementById('kpiPatientCount').innerText = "0";
+                document.getElementById('kpiTotalRevenue').innerText = "₹ 0.00";
+                document.getElementById('kpiTotalIncentive').innerText = "₹ 0.00";
+                document.getElementById('footTotalRev').innerText = "₹ 0.00";
+                document.getElementById('footTotalInc').innerText = "₹ 0.00";
+                return;
+            }
+
+            let html = "";
+            let grandRev = 0;
+            let grandInc = 0;
+
+            filtered.forEach((item, idx) => {
+                grandRev += item.netAmount;
+                grandInc += item.incentive;
+
+                html += `
+                    <tr class="border-b hover:bg-indigo-50/50 transition">
+                        <td class="p-2.5 border text-center font-mono font-bold text-gray-500">${idx + 1}</td>
+                        <td class="p-2.5 border font-mono font-bold text-blue-900">#${item.patientId}</td>
+                        <td class="p-2.5 border font-bold uppercase">${item.name} <span class="text-gray-500 text-[10px]">(${item.age}/${item.gender})</span></td>
+                        <td class="p-2.5 border text-gray-600">${item.date}</td>
+                        <td class="p-2.5 border font-semibold text-gray-800">${item.tests}</td>
+                        <td class="p-2.5 border text-right font-bold text-emerald-700">₹ ${item.netAmount.toFixed(2)}</td>
+                        <td class="p-2.5 border text-right font-bold text-purple-900">₹ ${item.incentive.toFixed(2)}</td>
+                    </tr>
+                `;
+            });
+
+            tbody.innerHTML = html;
+            document.getElementById('kpiPatientCount').innerText = filtered.length;
+            document.getElementById('kpiTotalRevenue').innerText = "₹ " + grandRev.toFixed(2);
+            document.getElementById('kpiTotalIncentive').innerText = "₹ " + grandInc.toFixed(2);
+            document.getElementById('footTotalRev').innerText = "₹ " + grandRev.toFixed(2);
+            document.getElementById('footTotalInc').innerText = "₹ " + grandInc.toFixed(2);
+        }
+
+        function exportDoctorStatementPdf() {
+            const element = document.getElementById('printAreaContainer');
+            if (!element) return;
+
+            const opt = {
+                margin:       [8, 8, 8, 8],
+                filename:     'Surya_LIS_Doctor_Referral_Revenue_Statement.pdf',
+                image:        { type: 'jpeg', quality: 0.98 },
+                html2canvas:  { scale: 2, useCORS: true },
+                jsPDF:        { unit: 'mm', format: 'a4', orientation: 'portrait' }
+            };
+
+            if (typeof html2pdf !== 'undefined') {
+                html2pdf().set(opt).from(element).save();
+            } else {
+                window.print();
+            }
+        }
+
+        window.onload = () => {
+            const urlParams = new URLSearchParams(window.location.search);
+            const doc = urlParams.get('doctor') || urlParams.get('doc');
+            if (doc) {
+                lockedDoctorName = doc.trim().toUpperCase();
+                const searchEl = document.getElementById('docSearchInput');
+                if (searchEl) {
+                    searchEl.value = lockedDoctorName;
+                    searchEl.disabled = true; // Completely disable input field
+                    searchEl.readOnly = true;
+                    searchEl.classList.add('bg-gray-200', 'border-indigo-500', 'text-indigo-950', 'cursor-not-allowed');
+                }
+                const bannerEl = document.getElementById('docLockedBanner');
+                if (bannerEl) {
+                    bannerEl.classList.remove('hidden');
+                    bannerEl.innerHTML = `🔒 PRIVATE DOCTOR STATEMENT - STRICTLY LOCKED TO DR. ${lockedDoctorName}`;
+                }
+            }
+            loadDoctorPortalData();
+        };
+    </script>
+</body>
+</html>
