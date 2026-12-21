@@ -427,6 +427,7 @@ fun AppUpdateCheckerDialog(
                                 val request = android.app.DownloadManager.Request(updateUrl.toUri())
                                     .setTitle("Surya LIS App Update")
                                     .setDescription("Downloading latest version...")
+                                    .addRequestHeader("User-Agent", "Mozilla/5.0 (Linux; Android 10; Mobile)")
                                     .setNotificationVisibility(android.app.DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
                                     .setDestinationInExternalPublicDir(android.os.Environment.DIRECTORY_DOWNLOADS, fileName)
                                     .setMimeType("application/vnd.android.package-archive")
