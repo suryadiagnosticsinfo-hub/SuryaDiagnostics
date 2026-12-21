@@ -151,22 +151,17 @@ object FirebaseReportManager {
             .addSnapshotListener { snapshot, err ->
                 if (err != null || snapshot == null || snapshot.isEmpty) return@addSnapshotListener
                 
-                val currentTime = System.currentTimeMillis()
                 for (docChange in snapshot.documentChanges) {
                     if (docChange.type == com.google.firebase.firestore.DocumentChange.Type.ADDED) {
                         val doc = docChange.document
-                        val createdAt = doc.getLong("createdAt") ?: 0L
-                        // Only notify if booking was created within the last 5 minutes (prevents spam on startup)
-                        if (currentTime - createdAt < 5 * 60 * 1000) {
-                            val bookingId = doc.getString("bookingId") ?: "New Booking"
-                            val patientName = doc.getString("name") ?: "Unknown"
-                            val tests = doc.getString("tests") ?: ""
-                            
-                            kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Main).launch {
-                                Toast.makeText(context, "🏠 New Home Collection: $bookingId ($patientName)", Toast.LENGTH_LONG).show()
-                            }
-                            showBookingNotification(context, bookingId, patientName, tests)
+                        val bookingId = doc.getString("bookingId") ?: doc.id
+                        val patientName = doc.getString("name") ?: "Unknown"
+                        val tests = doc.getString("tests") ?: ""
+                        
+                        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Main).launch {
+                            Toast.makeText(context, "🏠 New Home Collection Booking: $bookingId ($patientName)", Toast.LENGTH_LONG).show()
                         }
+                        showBookingNotification(context, bookingId, patientName, tests)
                     }
                 }
             }

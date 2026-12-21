@@ -591,7 +591,7 @@ fun LISDashboard() {
     Scaffold(
         bottomBar = {
             NavigationBar {
-                listOf("Dashboard", "Patients", "Reports", "Inventory").forEach { tab ->
+                listOf("Dashboard", "Patients", "Reports", "Inventory", "Bookings").forEach { tab ->
                     NavigationBarItem(
                         selected = currentScreen == CurrentScreen.DASHBOARD &&
                                 selectedTab == tab,
@@ -782,6 +782,9 @@ fun LISDashboard() {
                             }
                         }
                     )
+                    "Bookings" -> Box(modifier = Modifier.padding(padding)) {
+                        PhlebotomistHomeScreen(onLogout = {})
+                    }
                     else -> DashboardContent(
                         modifier = Modifier.padding(padding),
                         selectedTab = selectedTab,
@@ -6771,7 +6774,7 @@ private fun getRequiredTubesForTests(testsStr: String): List<Pair<String, Color>
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PhlebotomistHomeScreen(
-    onLogout: () -> Unit
+    onLogout: () -> Unit = {}
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
     var bookings by remember { mutableStateOf<List<Map<String, Any>>>(emptyList()) }
