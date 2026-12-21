@@ -7020,16 +7020,15 @@ fun PhlebotomistHomeScreen(
         isLoading = true
         com.google.firebase.firestore.FirebaseFirestore.getInstance()
             .collection("home_sample_requests")
-            .get()
-            .addOnSuccessListener { result ->
+            .addSnapshotListener { result, e ->
+                if (e != null || result == null) {
+                    isLoading = false
+                    return@addSnapshotListener
+                }
                 val list = result.documents.mapNotNull { doc ->
                     doc.data?.plus("id" to doc.id)
                 }.sortedByDescending { (it["createdAt"] as? Long) ?: 0L }
                 bookings = list
-                isLoading = false
-            }
-            .addOnFailureListener { e ->
-                errorMessage = e.message
                 isLoading = false
             }
     }
@@ -7172,6 +7171,7 @@ fun PhlebotomistHomeScreen(
                                         shape = RoundedCornerShape(20.dp),
                                         color = when(status) {
                                             "COLLECTED" -> Color(0xFFE8F5E9)
+                                            "ACCEPTED" -> Color(0xFFE3F2FD)
                                             "CANCELLED" -> Color(0xFFFFEBEE)
                                             else -> Color(0xFFFFF8E1)
                                         }
@@ -7179,6 +7179,7 @@ fun PhlebotomistHomeScreen(
                                         Text(
                                             text = when(status) {
                                                 "COLLECTED" -> "🟢 COLLECTED"
+                                                "ACCEPTED" -> "🛵 ACCEPTED / ON WAY"
                                                 "CANCELLED" -> "🔴 CANCELLED"
                                                 else -> "🟡 PENDING"
                                             },
@@ -7186,6 +7187,7 @@ fun PhlebotomistHomeScreen(
                                             fontWeight = FontWeight.Bold,
                                             color = when(status) {
                                                 "COLLECTED" -> Color(0xFF2E7D32)
+                                                "ACCEPTED" -> Color(0xFF1565C0)
                                                 "CANCELLED" -> Color(0xFFC62828)
                                                 else -> Color(0xFFF57F17)
                                             },
@@ -7279,7 +7281,42 @@ fun PhlebotomistHomeScreen(
                                     }
                                 }
 
-                                if (status != "COLLECTED") {
+                                val acceptedPhleb = (b["acceptedPhlebName"])?.toString() ?: ""
+                                val isAcceptedByMe = acceptedPhleb.isNotBlank()
+
+                                if (isAcceptedByMe) {
+                                    Text(
+                                        text = "🛵 Accepted By: $acceptedPhleb",
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color(0xFF1565C0),
+                                        modifier = Modifier.padding(top = 4.dp)
+                                    )
+                                }
+
+                                if (status == "PENDING" || status == "ASSIGNED") {
+                                    Spacer(Modifier.height(6.dp))
+                                    Button(
+                                        onClick = {
+                                            val myUid = AuthManager.getPhlebotomistUserId(context)
+                                            com.google.firebase.firestore.FirebaseFirestore.getInstance()
+                                                .collection("home_sample_requests")
+                                                .document(bookingId)
+                                                .update(
+                                                    mapOf(
+                                                        "status" to "ACCEPTED",
+                                                        "acceptedPhlebName" to myUid,
+                                                        "updatedAt" to System.currentTimeMillis()
+                                                    )
+                                                )
+                                            Toast.makeText(context, "🛵 Booking Accepted! On the way to patient...", Toast.LENGTH_SHORT).show()
+                                        },
+                                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1565C0)),
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Text("🛵 ACCEPT & START (ON THE WAY)", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                    }
+                                } else if (status == "ACCEPTED") {
                                     Spacer(Modifier.height(6.dp))
                                     Button(
                                         onClick = {
@@ -7287,12 +7324,11 @@ fun PhlebotomistHomeScreen(
                                                 .collection("home_sample_requests")
                                                 .document(bookingId)
                                                 .update("status", "COLLECTED", "updatedAt", System.currentTimeMillis())
-                                                .addOnSuccessListener { fetchBookings() }
                                         },
                                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2E7D32)),
                                         modifier = Modifier.fillMaxWidth()
                                     ) {
-                                        Text("🟢 Mark Sample Collected", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                        Text("🟢 MARK SAMPLE COLLECTED", fontSize = 12.sp, fontWeight = FontWeight.Bold)
                                     }
                                 }
                             }
