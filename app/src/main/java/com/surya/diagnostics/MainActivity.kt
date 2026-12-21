@@ -2949,8 +2949,11 @@ fun ManagePhlebotomistsDialog(
         isLoading = true
         com.google.firebase.firestore.FirebaseFirestore.getInstance()
             .collection("phlebotomist_users")
-            .get()
-            .addOnSuccessListener { snapshot ->
+            .addSnapshotListener { snapshot, e ->
+                if (e != null || snapshot == null) {
+                    isLoading = false
+                    return@addSnapshotListener
+                }
                 val list = snapshot.documents.mapNotNull { doc ->
                     doc.data?.plus("id" to doc.id)
                 }
@@ -2967,14 +2970,10 @@ fun ManagePhlebotomistsDialog(
                         .collection("phlebotomist_users")
                         .document("1996")
                         .set(defaultPhleb)
-                        .addOnSuccessListener { fetchPhlebs() }
                 } else {
                     phlebList = list
                     isLoading = false
                 }
-            }
-            .addOnFailureListener {
-                isLoading = false
             }
     }
 
@@ -3159,14 +3158,10 @@ fun ManagePhlebotomistsDialog(
                             .addOnSuccessListener {
                                 Toast.makeText(context, "Staff details saved successfully!", Toast.LENGTH_SHORT).show()
                                 showAddDialog = false
-                                fetchPhlebs()
                             }
                             .addOnFailureListener { e ->
                                 errorMessage = "Failed to save: ${e.message}"
                             }
-                        // Also close dialog optimistically for offline support
-                        showAddDialog = false
-                        fetchPhlebs()
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = Navy)
                 ) {
