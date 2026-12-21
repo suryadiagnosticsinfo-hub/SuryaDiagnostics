@@ -591,7 +591,7 @@ fun LISDashboard() {
     Scaffold(
         bottomBar = {
             NavigationBar {
-                listOf("Dashboard", "Patients", "Reports", "Bookings", "Phlebotomists").forEach { tab ->
+                listOf("Dashboard", "Phlebotomists", "Patients", "Reports", "Bookings").forEach { tab ->
                     NavigationBarItem(
                         selected = currentScreen == CurrentScreen.DASHBOARD &&
                                 selectedTab == tab,
@@ -797,6 +797,8 @@ fun LISDashboard() {
                         onRegister = { openRegistration() },
                         onTestEntry = { openTestEntry() },
                         onReports = { selectedTab = "Reports" },
+                        onPhlebotomists = { selectedTab = "Phlebotomists" },
+                        onBookings = { selectedTab = "Bookings" },
                         onShareReport = { patient, selectedTests, withHeader, withWatermark ->
                             scope.launch {
                                 runCatching {
@@ -1505,6 +1507,8 @@ fun DashboardContent(
     onRegister: () -> Unit,
     onTestEntry: () -> Unit,
     onReports: () -> Unit,
+    onPhlebotomists: () -> Unit = {},
+    onBookings: () -> Unit = {},
     onShareReport: (PatientEntity, List<LabTestEntity>, Boolean, Boolean) -> Unit,
     onOpenReport: (PatientEntity, List<LabTestEntity>, Boolean, Boolean) -> Unit,
     onPrintReport: (PatientEntity, List<LabTestEntity>, Boolean, Boolean) -> Unit,
@@ -1887,6 +1891,28 @@ fun DashboardContent(
                             icon = "👥",
                             modifier = Modifier.weight(1f),
                             onClick = onReports
+                        )
+                    }
+                }
+
+                item {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        WorkFlowModuleCard(
+                            title = "Phlebotomists Radar",
+                            subtitle = "Live GPS Tracking",
+                            icon = "🚴",
+                            modifier = Modifier.weight(1f),
+                            onClick = onPhlebotomists
+                        )
+                        WorkFlowModuleCard(
+                            title = "Home Bookings",
+                            subtitle = "Dispatch & Collection",
+                            icon = "🏠",
+                            modifier = Modifier.weight(1f),
+                            onClick = onBookings
                         )
                     }
                 }
