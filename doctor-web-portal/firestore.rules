@@ -31,5 +31,10 @@ service cloud.firestore {
       allow read: if true;
       allow write: if requestId != 'invalid_id';
     }
+
+    match /phlebotomist_users/{userId} {
+      allow read: if true;
+      allow write: if userId != 'invalid_id';
+    }
   }
 }

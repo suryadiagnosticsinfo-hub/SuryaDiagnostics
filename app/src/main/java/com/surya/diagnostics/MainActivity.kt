@@ -591,7 +591,7 @@ fun LISDashboard() {
     Scaffold(
         bottomBar = {
             NavigationBar {
-                listOf("Dashboard", "Patients", "Reports", "Inventory", "Bookings").forEach { tab ->
+                listOf("Dashboard", "Patients", "Reports", "Bookings", "Phlebotomists").forEach { tab ->
                     NavigationBarItem(
                         selected = currentScreen == CurrentScreen.DASHBOARD &&
                                 selectedTab == tab,
@@ -785,6 +785,7 @@ fun LISDashboard() {
                     "Bookings" -> Box(modifier = Modifier.padding(padding)) {
                         PhlebotomistHomeScreen(onLogout = {})
                     }
+                    "Phlebotomists" -> AdminPhlebotomistsLiveMapScreen(modifier = Modifier.padding(padding))
                     else -> DashboardContent(
                         modifier = Modifier.padding(padding),
                         selectedTab = selectedTab,
@@ -2929,6 +2930,186 @@ fun ChangePasswordDialog(
     )
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun AdminPhlebotomistsLiveMapScreen(
+    modifier: Modifier = Modifier
+) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var phlebList by remember { mutableStateOf<List<Map<String, Any>>>(emptyList()) }
+    var isLoading by remember { mutableStateOf(true) }
+    var showManageDialog by remember { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) {
+        com.google.firebase.firestore.FirebaseFirestore.getInstance()
+            .collection("phlebotomist_users")
+            .addSnapshotListener { snapshot, e ->
+                if (e != null || snapshot == null) {
+                    isLoading = false
+                    return@addSnapshotListener
+                }
+                val list = snapshot.documents.mapNotNull { doc ->
+                    doc.data?.plus("id" to doc.id)
+                }
+                phlebList = list
+                isLoading = false
+            }
+    }
+
+    if (showManageDialog) {
+        ManagePhlebotomistsDialog(onDismiss = { showManageDialog = false })
+    }
+
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .background(ScreenBackground)
+            .padding(14.dp)
+    ) {
+        Card(
+            shape = RoundedCornerShape(12.dp),
+            colors = CardDefaults.cardColors(containerColor = Navy),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(
+                modifier = Modifier.padding(14.dp).fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column {
+                    Text("🚴 Phlebotomists Live Radar", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = Color.White)
+                    Text("Real-Time GPS Location & Staff Roster", fontSize = 11.sp, color = Color.LightGray)
+                }
+                Button(
+                    onClick = { showManageDialog = true },
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2E7D32)),
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+                ) {
+                    Text("➕ Roster", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+
+        Spacer(Modifier.height(10.dp))
+
+        if (isLoading) {
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(color = Navy)
+            }
+        } else if (phlebList.isEmpty()) {
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Text("No phlebotomist staff registered.", color = Color.Gray)
+            }
+        } else {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                items(phlebList) { item ->
+                    val name = item["name"]?.toString() ?: item["userId"]?.toString() ?: "Phlebotomist"
+                    val uid = item["userId"]?.toString() ?: ""
+                    val pass = item["password"]?.toString() ?: ""
+                    val mobile = item["mobile"]?.toString() ?: ""
+                    val lat = (item["lastLat"] as? Number)?.toDouble()
+                    val lng = (item["lastLng"] as? Number)?.toDouble()
+                    val lastTime = (item["lastLocationTime"] as? Number)?.toLong() ?: 0L
+
+                    val isRecentlyActive = (System.currentTimeMillis() - lastTime) < 30 * 60 * 1000
+
+                    Card(
+                        shape = RoundedCornerShape(12.dp),
+                        colors = CardDefaults.cardColors(containerColor = Color.White),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(modifier = Modifier.padding(12.dp).fillMaxWidth()) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text("🚴 $name", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = Navy)
+                                    Text("User ID: $uid  |  PIN: $pass", fontSize = 11.sp, color = Color.Gray, fontWeight = FontWeight.SemiBold)
+                                    if (mobile.isNotBlank() && mobile != "-") {
+                                        Text("📞 Mobile: $mobile", fontSize = 11.sp, color = Color.DarkGray)
+                                    }
+                                }
+
+                                Surface(
+                                    shape = RoundedCornerShape(16.dp),
+                                    color = if (isRecentlyActive && lat != null) Color(0xFFE8F5E9) else Color(0xFFF5F5F5)
+                                ) {
+                                    Text(
+                                        text = if (isRecentlyActive && lat != null) "🟢 ONLINE" else "⚪ OFFLINE",
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (isRecentlyActive && lat != null) Color(0xFF2E7D32) else Color.Gray,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                    )
+                                }
+                            }
+
+                            Spacer(Modifier.height(8.dp))
+
+                            if (lat != null && lng != null) {
+                                Surface(
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = Color(0xFFE0F2F1),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(8.dp).fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Column {
+                                            Text("📍 LIVE GPS LOCATION:", fontWeight = FontWeight.Bold, fontSize = 10.sp, color = Color(0xFF004D40))
+                                            Text("${String.format(Locale.US, "%.4f", lat)}, ${String.format(Locale.US, "%.4f", lng)}", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = Color(0xFF00695C))
+                                        }
+
+                                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                            Button(
+                                                onClick = {
+                                                    val mapIntent = Intent(Intent.ACTION_VIEW, "https://www.google.com/maps?q=$lat,$lng".toUri())
+                                                    context.startActivity(mapIntent)
+                                                },
+                                                colors = ButtonDefaults.buttonColors(containerColor = Navy),
+                                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                                            ) {
+                                                Text("🗺️ Map", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                            }
+
+                                            if (mobile.isNotBlank() && mobile != "-") {
+                                                IconButton(
+                                                    onClick = {
+                                                        val dialIntent = Intent(Intent.ACTION_DIAL, "tel:$mobile".toUri())
+                                                        context.startActivity(dialIntent)
+                                                    }
+                                                ) {
+                                                    Text("📞", fontSize = 16.sp)
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            } else {
+                                Surface(
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = Color(0xFFFFF3E0),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text("📍 GPS Location not received yet. Staff needs to log in on mobile app.", fontSize = 10.sp, color = Color(0xFFE65100), modifier = Modifier.padding(6.dp))
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
 @Composable
 fun ManagePhlebotomistsDialog(
     onDismiss: () -> Unit
@@ -3025,48 +3206,80 @@ fun ManagePhlebotomistsDialog(
                         val uid = item["userId"]?.toString() ?: id
                         val pass = item["password"]?.toString() ?: "2001"
                         val mobile = item["mobile"]?.toString() ?: "-"
+                        val lat = (item["lastLat"] as? Number)?.toDouble()
+                        val lng = (item["lastLng"] as? Number)?.toDouble()
 
                         Card(
                             colors = CardDefaults.cardColors(containerColor = Color(0xFFF5F5F5)),
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Row(
-                                modifier = Modifier.padding(10.dp).fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text("🚴 $name", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Navy)
-                                    Text("User ID: $uid  |  Password: $pass", fontSize = 11.sp, color = Color.DarkGray, fontWeight = FontWeight.SemiBold)
-                                    if (mobile.isNotBlank() && mobile != "-") {
-                                        Text("📞 Mobile: $mobile", fontSize = 10.sp, color = Color.Gray)
+                            Column(modifier = Modifier.padding(10.dp).fillMaxWidth()) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text("🚴 $name", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Navy)
+                                        Text("User ID: $uid  |  Password: $pass", fontSize = 11.sp, color = Color.DarkGray, fontWeight = FontWeight.SemiBold)
+                                        if (mobile.isNotBlank() && mobile != "-") {
+                                            Text("📞 Mobile: $mobile", fontSize = 10.sp, color = Color.Gray)
+                                        }
+                                    }
+                                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        OutlinedButton(
+                                            onClick = {
+                                                editingUser = item
+                                                nameInput = name
+                                                userIdInput = uid
+                                                passInput = pass
+                                                mobileInput = mobile
+                                                showAddDialog = true
+                                            },
+                                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp)
+                                        ) {
+                                            Text("✏️ Edit", fontSize = 10.sp)
+                                        }
+                                        IconButton(
+                                            onClick = {
+                                                com.google.firebase.firestore.FirebaseFirestore.getInstance()
+                                                    .collection("phlebotomist_users")
+                                                    .document(id)
+                                                    .delete()
+                                            }
+                                        ) {
+                                            Text("🗑️", fontSize = 12.sp)
+                                        }
                                     }
                                 }
-                                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    OutlinedButton(
-                                        onClick = {
-                                            editingUser = item
-                                            nameInput = name
-                                            userIdInput = uid
-                                            passInput = pass
-                                            mobileInput = mobile
-                                            showAddDialog = true
-                                        },
-                                        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp)
+
+                                if (lat != null && lng != null) {
+                                    Spacer(Modifier.height(4.dp))
+                                    HorizontalDivider()
+                                    Spacer(Modifier.height(4.dp))
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Text("✏️ Edit", fontSize = 10.sp)
-                                    }
-                                    IconButton(
-                                        onClick = {
-                                            com.google.firebase.firestore.FirebaseFirestore.getInstance()
-                                                .collection("phlebotomist_users")
-                                                .document(id)
-                                                .delete()
-                                                .addOnSuccessListener { fetchPhlebs() }
+                                        Text(
+                                            text = "🟢 Live Location: ${String.format(Locale.US, "%.4f", lat)}, ${String.format(Locale.US, "%.4f", lng)}",
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = Color(0xFF2E7D32)
+                                        )
+                                        TextButton(
+                                            onClick = {
+                                                val mapIntent = Intent(Intent.ACTION_VIEW, "https://www.google.com/maps?q=$lat,$lng".toUri())
+                                                context.startActivity(mapIntent)
+                                            },
+                                            contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
+                                        ) {
+                                            Text("🗺️ Track on Map", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Navy)
                                         }
-                                    ) {
-                                        Text("🗑️", fontSize = 12.sp)
                                     }
+                                } else {
+                                    Text("📍 GPS Location: Not active yet", fontSize = 10.sp, color = Color.Gray, modifier = Modifier.padding(top = 2.dp))
                                 }
                             }
                         }
@@ -6794,8 +7007,43 @@ fun PhlebotomistHomeScreen(
             }
     }
 
+    @SuppressLint("MissingPermission")
     LaunchedEffect(Unit) {
         fetchBookings()
+
+        // Auto-broadcast Live GPS Location to Firestore for Admin Tracking
+        runCatching {
+            val locationManager = context.getSystemService(android.content.Context.LOCATION_SERVICE) as? android.location.LocationManager
+            val isGpsEnabled = locationManager?.isProviderEnabled(android.location.LocationManager.GPS_PROVIDER) ?: false
+            val isNetEnabled = locationManager?.isProviderEnabled(android.location.LocationManager.NETWORK_PROVIDER) ?: false
+
+            if (isGpsEnabled || isNetEnabled) {
+                val lastLoc = try {
+                    if (isGpsEnabled) {
+                        locationManager?.getLastKnownLocation(android.location.LocationManager.GPS_PROVIDER)
+                    } else {
+                        locationManager?.getLastKnownLocation(android.location.LocationManager.NETWORK_PROVIDER)
+                    }
+                } catch (_: SecurityException) { null }
+
+                if (lastLoc != null) {
+                    val currentPhlebUser = AuthManager.getPhlebotomistUserId(context)
+                    if (currentPhlebUser.isNotBlank()) {
+                        com.google.firebase.firestore.FirebaseFirestore.getInstance()
+                            .collection("phlebotomist_users")
+                            .document(currentPhlebUser)
+                            .set(
+                                mapOf(
+                                    "lastLat" to lastLoc.latitude,
+                                    "lastLng" to lastLoc.longitude,
+                                    "lastLocationTime" to System.currentTimeMillis()
+                                ),
+                                com.google.firebase.firestore.SetOptions.merge()
+                            )
+                    }
+                }
+            }
+        }
     }
 
     Scaffold(
