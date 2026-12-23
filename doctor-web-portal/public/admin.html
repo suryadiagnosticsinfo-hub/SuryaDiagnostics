@@ -224,9 +224,14 @@
                 
         <div class="flex justify-between items-center mb-2">
             <h4 class="font-bold text-gray-800 text-xs uppercase tracking-wider">Order Tests & Enter Fee Amounts</h4>
-            <button onclick="openTestPriceMasterModal()" class="bg-blue-900 hover:bg-blue-950 text-white font-bold px-3 py-1 rounded text-[11px] shadow flex items-center gap-1">
-                ⚙️ Configure Test Fee Master Rates
-            </button>
+            <div class="flex gap-2">
+                <button onclick="openHealthPackageMasterModal()" class="bg-emerald-700 hover:bg-emerald-800 text-white font-bold px-3 py-1 rounded text-[11px] shadow flex items-center gap-1 transition">
+                    🎁 Create & Manage Health Packages
+                </button>
+                <button onclick="openTestPriceMasterModal()" class="bg-blue-900 hover:bg-blue-950 text-white font-bold px-3 py-1 rounded text-[11px] shadow flex items-center gap-1">
+                    ⚙️ Configure Test Fee Master Rates
+                </button>
+            </div>
         </div>
                 <div class="relative mb-4">
                     <input type="text" id="testSearchInput" aria-label="Search tests" placeholder="🔍 Type test name (e.g. CBC, LFT, Serum Creatinine, HbA1c, Widal) and click to add..." onkeyup="filterTests()" class="w-full border border-gray-300 p-2.5 rounded text-sm focus:outline-none focus:border-blue-500 bg-white shadow-sm font-semibold">
@@ -5273,6 +5278,105 @@
             }
         }
 
+        let healthPackagesMaster = [
+            {
+                id: "PKG_01",
+                name: "Full Body Master Package",
+                price: 1500,
+                tests: ["CBC (Complete Blood Count)", "LFT (Liver Function Test)", "RFT / KFT (Renal Function Test)", "Lipid Profile", "Fasting Blood Sugar (FBS)", "Thyroid Profile (T3, T4, TSH)"]
+            },
+            {
+                id: "PKG_02",
+                name: "Diabetic Profile",
+                price: 550,
+                tests: ["Fasting Blood Sugar (FBS)", "Post Prandial Blood Sugar (PPBS)", "HbA1c (Glycated Hemoglobin)", "Urine Routine & Microscopy"]
+            },
+            {
+                id: "PKG_03",
+                name: "Thyroid Profile",
+                price: 350,
+                tests: ["Thyroid Profile (T3, T4, TSH)"]
+            },
+            {
+                id: "PKG_04",
+                name: "Senior Citizen Health Package",
+                price: 1200,
+                tests: ["CBC (Complete Blood Count)", "RFT / KFT (Renal Function Test)", "Fasting Blood Sugar (FBS)", "Serum Calcium", "Serum Uric Acid", "Lipid Profile"]
+            }
+        ];
+
+        function openHealthPackageMasterModal() {
+            const modal = document.getElementById('healthPackageMasterModal');
+            if (modal) modal.classList.remove('hidden');
+            renderHealthPackageList();
+        }
+
+        function closeHealthPackageMasterModal() {
+            const modal = document.getElementById('healthPackageMasterModal');
+            if (modal) modal.classList.add('hidden');
+        }
+
+        function renderHealthPackageList() {
+            const tbody = document.getElementById('healthPackageTableBody');
+            if (!tbody) return;
+            let html = '';
+            healthPackagesMaster.forEach((pkg, index) => {
+                html += `
+                    <tr class="border-b hover:bg-gray-50 transition">
+                        <td class="p-2.5 border-r text-center font-bold font-mono text-gray-500">${index + 1}</td>
+                        <td class="p-2.5 border-r font-bold text-emerald-900">${pkg.name}</td>
+                        <td class="p-2.5 border-r text-gray-700 text-xs">${pkg.tests.join(', ')}</td>
+                        <td class="p-2.5 border-r text-center font-bold text-blue-900">₹ ${pkg.price}</td>
+                        <td class="p-2.5 text-center">
+                            <button onclick="deleteHealthPackage('${pkg.id}')" class="text-red-600 hover:text-red-800 font-bold px-2 py-1 rounded bg-red-50 border border-red-200 text-xs">🗑️ Delete</button>
+                        </td>
+                    </tr>
+                `;
+            });
+            tbody.innerHTML = html;
+        }
+
+        function addNewCustomHealthPackage() {
+            const pkgName = prompt("Enter New Health Package Name (e.g. Executive Cardiac Health Package):");
+            if (!pkgName || !pkgName.trim()) return;
+
+            const pkgPriceInput = prompt(`Enter Discounted Package Price (Rs.) for '${pkgName.trim()}':`, "999");
+            if (pkgPriceInput === null) return;
+            const pkgPrice = parseFloat(pkgPriceInput) || 500;
+
+            const testsInput = prompt(`Enter comma-separated tests for '${pkgName.trim()}' (e.g. CBC, LFT, Lipid Profile, FBS):`, "CBC, LFT, Lipid Profile");
+            if (testsInput === null) return;
+            const testList = testsInput.split(',').map(t => t.trim()).filter(t => t.length > 0);
+
+            const newPkg = {
+                id: "PKG_" + Date.now(),
+                name: pkgName.trim(),
+                price: pkgPrice,
+                tests: testList
+            };
+
+            healthPackagesMaster.push(newPkg);
+            renderHealthPackageList();
+            saveHealthPackagesToFirestore();
+            alert(`✅ New Health Package '${pkgName.trim()}' created successfully for Rs. ${pkgPrice}!`);
+        }
+
+        function deleteHealthPackage(pkgId) {
+            if (!confirm("Are you sure you want to delete this Health Package?")) return;
+            healthPackagesMaster = healthPackagesMaster.filter(p => p.id !== pkgId);
+            renderHealthPackageList();
+            saveHealthPackagesToFirestore();
+        }
+
+        function saveHealthPackagesToFirestore() {
+            runCatchingFirestore(() => {
+                db.collection('system_config').doc('health_packages').set({
+                    packages: healthPackagesMaster,
+                    updatedAt: Date.now()
+                });
+            });
+        }
+
         function openTestPriceMasterModal() {
             const modal = document.getElementById('testPriceMasterModal');
             if (modal) modal.classList.remove('hidden');
@@ -6396,6 +6500,46 @@
                 <span class="text-gray-500 font-semibold">Changes sync across Web Portal & Mobile App</span>
                 <button onclick="saveTestPriceMaster()" class="bg-green-700 hover:bg-green-800 text-white font-bold px-6 py-2.5 rounded shadow text-xs">
                     💾 Save Test Fee Master
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal for Creating & Managing Health Packages -->
+    <div id="healthPackageMasterModal" class="hidden fixed inset-0 bg-black bg-opacity-60 flex justify-center items-center p-4 z-50">
+        <div class="bg-white rounded-xl shadow-2xl w-full max-w-3xl overflow-hidden flex flex-col max-h-[85vh]">
+            <div class="p-4 bg-emerald-800 text-white font-bold flex justify-between items-center">
+                <span>🎁 Health Packages Master & Rate Settings</span>
+                <div class="flex gap-2 items-center">
+                    <button onclick="addNewCustomHealthPackage()" class="bg-amber-500 hover:bg-amber-600 text-white font-bold px-3 py-1.5 rounded text-xs shadow flex items-center gap-1 transition">
+                        ➕ Create New Custom Package
+                    </button>
+                    <button onclick="closeHealthPackageMasterModal()" class="text-white text-xl font-bold px-2">&times;</button>
+                </div>
+            </div>
+            <div class="p-3 bg-emerald-50 text-xs text-emerald-950 font-semibold border-b">
+                Create custom health packages with bundled tests & discounted package rates. Patients and registration desk can select these packages in 1-click.
+            </div>
+            <div class="p-4 overflow-y-auto flex-1 text-xs">
+                <div class="border border-gray-200 rounded-xl overflow-hidden shadow-sm">
+                    <table class="w-full text-left border-collapse">
+                        <thead class="bg-emerald-100 font-bold text-emerald-900 border-b">
+                            <tr>
+                                <th class="p-2.5 border-r text-center w-12">S.No</th>
+                                <th class="p-2.5 border-r w-48">Package Name</th>
+                                <th class="p-2.5 border-r">Included Tests in Bundle</th>
+                                <th class="p-2.5 border-r text-center w-28">Package Price (₹)</th>
+                                <th class="p-2.5 text-center w-20">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody id="healthPackageTableBody"></tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="p-4 bg-gray-100 border-t flex justify-between items-center text-xs">
+                <span class="text-gray-500 font-semibold">Packages sync across Web Admin & Patient Booking Portal</span>
+                <button onclick="closeHealthPackageMasterModal()" class="bg-emerald-800 hover:bg-emerald-900 text-white font-bold px-6 py-2.5 rounded shadow text-xs">
+                    Done
                 </button>
             </div>
         </div>
