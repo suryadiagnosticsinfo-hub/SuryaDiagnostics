@@ -7281,13 +7281,14 @@ fun PhlebotomistHomeScreen(
                                     }
                                 }
 
+                                val docId = b["id"]?.toString() ?: b["bookingId"]?.toString() ?: ""
                                 val acceptedPhleb = (b["acceptedPhlebName"])?.toString() ?: ""
                                 val isAcceptedByMe = acceptedPhleb.isNotBlank()
 
                                 if (isAcceptedByMe) {
                                     Text(
-                                        text = "🛵 Accepted By: $acceptedPhleb",
-                                        fontSize = 11.sp,
+                                        text = "🛵 Accepted By: $acceptedPhleb (ON THE WAY)",
+                                        fontSize = 12.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = Color(0xFF1565C0),
                                         modifier = Modifier.padding(top = 4.dp)
@@ -7295,40 +7296,51 @@ fun PhlebotomistHomeScreen(
                                 }
 
                                 if (status == "PENDING" || status == "ASSIGNED") {
-                                    Spacer(Modifier.height(6.dp))
+                                    Spacer(Modifier.height(8.dp))
                                     Button(
                                         onClick = {
-                                            val myUid = AuthManager.getPhlebotomistUserId(context)
+                                            val myUid = AuthManager.getPhlebotomistUserId(context).ifBlank { "Phlebotomist" }
+                                            val targetDocId = if (docId.isNotBlank()) docId else bookingId
                                             com.google.firebase.firestore.FirebaseFirestore.getInstance()
                                                 .collection("home_sample_requests")
-                                                .document(bookingId)
-                                                .update(
+                                                .document(targetDocId)
+                                                .set(
                                                     mapOf(
                                                         "status" to "ACCEPTED",
                                                         "acceptedPhlebName" to myUid,
                                                         "updatedAt" to System.currentTimeMillis()
-                                                    )
+                                                    ),
+                                                    com.google.firebase.firestore.SetOptions.merge()
                                                 )
-                                            Toast.makeText(context, "🛵 Booking Accepted! On the way to patient...", Toast.LENGTH_SHORT).show()
-                                        },
-                                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1565C0)),
-                                        modifier = Modifier.fillMaxWidth()
-                                    ) {
-                                        Text("🛵 ACCEPT & START (ON THE WAY)", fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                                    }
-                                } else if (status == "ACCEPTED") {
-                                    Spacer(Modifier.height(6.dp))
-                                    Button(
-                                        onClick = {
-                                            com.google.firebase.firestore.FirebaseFirestore.getInstance()
-                                                .collection("home_sample_requests")
-                                                .document(bookingId)
-                                                .update("status", "COLLECTED", "updatedAt", System.currentTimeMillis())
+                                            Toast.makeText(context, "🛵 Booking Accepted by $myUid! On the way to patient...", Toast.LENGTH_SHORT).show()
                                         },
                                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2E7D32)),
-                                        modifier = Modifier.fillMaxWidth()
+                                        shape = RoundedCornerShape(8.dp),
+                                        modifier = Modifier.fillMaxWidth().height(48.dp)
                                     ) {
-                                        Text("🟢 MARK SAMPLE COLLECTED", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                        Text("🛵 ACCEPT BOOKING (I AM GOING)", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                                    }
+                                } else if (status == "ACCEPTED") {
+                                    Spacer(Modifier.height(8.dp))
+                                    Button(
+                                        onClick = {
+                                            val targetDocId = if (docId.isNotBlank()) docId else bookingId
+                                            com.google.firebase.firestore.FirebaseFirestore.getInstance()
+                                                .collection("home_sample_requests")
+                                                .document(targetDocId)
+                                                .set(
+                                                    mapOf(
+                                                        "status" to "COLLECTED",
+                                                        "updatedAt" to System.currentTimeMillis()
+                                                    ),
+                                                    com.google.firebase.firestore.SetOptions.merge()
+                                                )
+                                            Toast.makeText(context, "✅ Sample Collected Successfully!", Toast.LENGTH_SHORT).show()
+                                        },
+                                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1565C0)),
+                                        modifier = Modifier.fillMaxWidth().height(44.dp)
+                                    ) {
+                                        Text("🟢 MARK SAMPLE COLLECTED", fontSize = 13.sp, fontWeight = FontWeight.Bold)
                                     }
                                 }
                             }
