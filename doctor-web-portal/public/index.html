@@ -164,19 +164,8 @@
 
                 <div>
                     <label class="block font-bold text-gray-700 mb-1">OR 1-CLICK SELECT POPULAR HEALTH PACKAGES:</label>
-                    <div class="flex flex-wrap gap-1.5">
-                        <button type="button" onclick="selectHscPackage('Full Body Master Package (CBP, LFT, RFT, Lipid, Fasting Sugar, Thyroid)')" class="bg-emerald-100 hover:bg-emerald-200 text-emerald-900 border border-emerald-400 font-bold px-2.5 py-1 rounded-lg text-[11px] transition">
-                            🩸 Full Body Master Package
-                        </button>
-                        <button type="button" onclick="selectHscPackage('Diabetic Profile (FBS, PPBS, HbA1c)')" class="bg-blue-100 hover:bg-blue-200 text-blue-900 border border-blue-400 font-bold px-2.5 py-1 rounded-lg text-[11px] transition">
-                            💉 Diabetic Profile (FBS, PPBS, HbA1c)
-                        </button>
-                        <button type="button" onclick="selectHscPackage('Thyroid Profile (T3, T4, TSH)')" class="bg-indigo-100 hover:bg-indigo-200 text-indigo-900 border border-indigo-400 font-bold px-2.5 py-1 rounded-lg text-[11px] transition">
-                            🦋 Thyroid Profile (T3, T4, TSH)
-                        </button>
-                        <button type="button" onclick="selectHscPackage('Senior Citizen Health Package')" class="bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-400 font-bold px-2.5 py-1 rounded-lg text-[11px] transition">
-                            👴 Senior Citizen Package
-                        </button>
+                    <div id="hscPackageButtonsContainer" class="flex flex-wrap gap-1.5">
+                        <!-- Dynamically populated from Firestore health_packages -->
                     </div>
                 </div>
 
@@ -337,12 +326,82 @@
             dropdown.classList.remove('hidden');
         }
 
+        let dynamicHscPackages = [
+            {
+                id: "PKG_01",
+                name: "Full Body Master Package",
+                price: 1500,
+                tests: ["CBC (Complete Blood Count)", "LFT (Liver Function Test)", "RFT / KFT (Renal Function Test)", "Lipid Profile", "Fasting Blood Sugar (FBS)", "Thyroid Profile (T3, T4, TSH)"]
+            },
+            {
+                id: "PKG_02",
+                name: "Diabetic Profile",
+                price: 550,
+                tests: ["Fasting Blood Sugar (FBS)", "Post Prandial Blood Sugar (PPBS)", "HbA1c (Glycated Hemoglobin)", "Urine Routine & Microscopy"]
+            },
+            {
+                id: "PKG_03",
+                name: "Thyroid Profile",
+                price: 350,
+                tests: ["Thyroid Profile (T3, T4, TSH)"]
+            },
+            {
+                id: "PKG_04",
+                name: "Senior Citizen Health Package",
+                price: 1200,
+                tests: ["CBC (Complete Blood Count)", "RFT / KFT (Renal Function Test)", "Fasting Blood Sugar (FBS)", "Serum Calcium", "Serum Uric Acid", "Lipid Profile"]
+            }
+        ];
+
+        async function loadHscHealthPackages() {
+            try {
+                const doc = await db.collection('system_config').doc('health_packages').get();
+                if (doc && doc.exists && doc.data().packages) {
+                    dynamicHscPackages = doc.data().packages;
+                }
+            } catch (e) {
+                console.warn("Could not fetch cloud health packages:", e);
+            }
+            renderHscPackageButtons();
+        }
+
+        function renderHscPackageButtons() {
+            const container = document.getElementById('hscPackageButtonsContainer');
+            if (!container) return;
+            let html = '';
+            dynamicHscPackages.forEach(pkg => {
+                html += `
+                    <button type="button" onclick="selectHscPackageObj('${pkg.id}')" class="bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-300 font-bold px-3 py-1.5 rounded-lg text-[11px] transition shadow-sm flex items-center gap-1.5 transform active:scale-95">
+                        <span>🎁 ${pkg.name}</span>
+                        <span class="bg-emerald-700 text-white font-extrabold px-1.5 py-0.5 rounded text-[10px]">₹${pkg.price}</span>
+                    </button>
+                `;
+            });
+            container.innerHTML = html;
+        }
+
+        function selectHscPackageObj(pkgId) {
+            const pkg = dynamicHscPackages.find(p => p.id === pkgId);
+            if (!pkg) return;
+
+            pkg.tests.forEach(testName => {
+                if (!selectedHscTests.includes(testName)) {
+                    selectedHscTests.push(testName);
+                }
+            });
+            renderHscSelectedBadges();
+        }
+
         function selectHscPackage(pkgName) {
             if (!selectedHscTests.includes(pkgName)) {
                 selectedHscTests.push(pkgName);
                 renderHscSelectedBadges();
             }
         }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            loadHscHealthPackages();
+        });
 
         let capturedLat = null;
         let capturedLng = null;
