@@ -1,0 +1,28 @@
+{
+  "$schema": "https://context7.ai/schema.json",
+  "projectName": "Surya Diagnostics LIS",
+  "version": "1.12",
+  "domain": "Healthcare LIS Laboratory Information System & Live Sample Collection",
+  "techStack": {
+    "mobileApp": {
+      "language": "Kotlin",
+      "uiFramework": "Jetpack Compose Material 3",
+      "database": "Room Database (AppDatabase)",
+      "cloudSync": "Firebase Cloud Firestore & Cloudflare R2",
+      "security": "R8 / ProGuard Obfuscation & Biometric Auth",
+      "voiceAssistant": "SURYA AI (Jarvis Voice Assistant)"
+    },
+    "webPortal": {
+      "language": "HTML5, JavaScript ES6+",
+      "styling": "Tailwind CSS",
+      "hosting": "Firebase Hosting (suryadiagnostics-b490e)",
+      "worker": "Cloudflare R2 Worker"
+    }
+  },
+  "contextRules": [
+    "Always run Room Database queries and PDF report generation on Dispatchers.IO to prevent ANRs",
+    "Use real-time addSnapshotListener for Firestore collections (phlebotomist_users, home_sample_requests)",
+    "Preserve ProGuard keep rules for Room entities, Firebase models, ZXing Barcode, and MLKit Vision in app/proguard-rules.pro",
+    "Keep versionCode and versionName synchronized between app/build.gradle.kts and system_config/app_update_info in Firestore"
+  ]
+}
