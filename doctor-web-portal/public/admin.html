@@ -5336,29 +5336,85 @@
             tbody.innerHTML = html;
         }
 
-        function addNewCustomHealthPackage() {
-            const pkgName = prompt("Enter New Health Package Name (e.g. Executive Cardiac Health Package):");
-            if (!pkgName || !pkgName.trim()) return;
+        function openAddHealthPackageForm() {
+            document.getElementById('pkgFormName').value = '';
+            document.getElementById('pkgFormPrice').value = '';
+            document.getElementById('pkgTestSearch').value = '';
 
-            const pkgPriceInput = prompt(`Enter Discounted Package Price (Rs.) for '${pkgName.trim()}':`, "999");
-            if (pkgPriceInput === null) return;
-            const pkgPrice = parseFloat(pkgPriceInput) || 500;
+            const container = document.getElementById('pkgTestCheckboxesContainer');
+            if (container) {
+                let html = '';
+                MASTER_TEST_CATALOG.forEach((testName, idx) => {
+                    const price = (customTestPricesMaster[testName] !== undefined) ? customTestPricesMaster[testName] : (STANDARD_TEST_PRICES[testName] || 250);
+                    html += `
+                        <label class="flex items-center gap-2 p-1.5 hover:bg-emerald-50 rounded cursor-pointer border-b border-gray-100 pkg-test-item" data-name="${testName.toLowerCase()}">
+                            <input type="checkbox" value="${testName}" onchange="updatePkgSelectedCount()" class="w-4 h-4 text-emerald-600 rounded pkg-test-checkbox">
+                            <span class="font-bold text-gray-800">${testName}</span>
+                            <span class="text-[10px] text-gray-500 ml-auto font-mono">₹ ${price}</span>
+                        </label>
+                    `;
+                });
+                container.innerHTML = html;
+            }
+            updatePkgSelectedCount();
+            document.getElementById('addHealthPackageModal').classList.remove('hidden');
+        }
 
-            const testsInput = prompt(`Enter comma-separated tests for '${pkgName.trim()}' (e.g. CBC, LFT, Lipid Profile, FBS):`, "CBC, LFT, Lipid Profile");
-            if (testsInput === null) return;
-            const testList = testsInput.split(',').map(t => t.trim()).filter(t => t.length > 0);
+        function closeAddHealthPackageModal() {
+            document.getElementById('addHealthPackageModal').classList.add('hidden');
+        }
+
+        function filterPkgTestCheckboxes() {
+            const query = (document.getElementById('pkgTestSearch').value || '').toLowerCase().trim();
+            const items = document.querySelectorAll('.pkg-test-item');
+            items.forEach(item => {
+                const name = item.getAttribute('data-name');
+                if (!query || name.includes(query)) {
+                    item.classList.remove('hidden');
+                } else {
+                    item.classList.add('hidden');
+                }
+            });
+        }
+
+        function updatePkgSelectedCount() {
+            const checked = document.querySelectorAll('.pkg-test-checkbox:checked');
+            const countElem = document.getElementById('pkgSelectedTestCount');
+            if (countElem) {
+                countElem.innerText = `${checked.length} Tests Selected`;
+            }
+        }
+
+        function saveCustomHealthPackageFromForm() {
+            const name = (document.getElementById('pkgFormName').value || '').trim();
+            const price = parseFloat(document.getElementById('pkgFormPrice').value);
+            const checked = Array.from(document.querySelectorAll('.pkg-test-checkbox:checked')).map(cb => cb.value);
+
+            if (!name) {
+                alert("Please enter a Package Name!");
+                return;
+            }
+            if (isNaN(price) || price <= 0) {
+                alert("Please enter a valid Package Price / Amount!");
+                return;
+            }
+            if (checked.length === 0) {
+                alert("Please select at least 1 test to include in the package!");
+                return;
+            }
 
             const newPkg = {
                 id: "PKG_" + Date.now(),
-                name: pkgName.trim(),
-                price: pkgPrice,
-                tests: testList
+                name: name,
+                price: price,
+                tests: checked
             };
 
             healthPackagesMaster.push(newPkg);
             renderHealthPackageList();
             saveHealthPackagesToFirestore();
-            alert(`✅ New Health Package '${pkgName.trim()}' created successfully for Rs. ${pkgPrice}!`);
+            closeAddHealthPackageModal();
+            alert(`✅ Health Package '${name}' created successfully with ${checked.length} tests for ₹ ${price}!`);
         }
 
         function deleteHealthPackage(pkgId) {
@@ -6511,7 +6567,7 @@
             <div class="p-4 bg-emerald-800 text-white font-bold flex justify-between items-center">
                 <span>🎁 Health Packages Master & Rate Settings</span>
                 <div class="flex gap-2 items-center">
-                    <button onclick="addNewCustomHealthPackage()" class="bg-amber-500 hover:bg-amber-600 text-white font-bold px-3 py-1.5 rounded text-xs shadow flex items-center gap-1 transition">
+                    <button onclick="openAddHealthPackageForm()" class="bg-amber-500 hover:bg-amber-600 text-white font-bold px-3 py-1.5 rounded text-xs shadow flex items-center gap-1 transition">
                         ➕ Create New Custom Package
                     </button>
                     <button onclick="closeHealthPackageMasterModal()" class="text-white text-xl font-bold px-2">&times;</button>
@@ -6540,6 +6596,51 @@
                 <span class="text-gray-500 font-semibold">Packages sync across Web Admin & Patient Booking Portal</span>
                 <button onclick="closeHealthPackageMasterModal()" class="bg-emerald-800 hover:bg-emerald-900 text-white font-bold px-6 py-2.5 rounded shadow text-xs">
                     Done
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal for Creating/Editing a Health Package with Form Fields & Checkboxes -->
+    <div id="addHealthPackageModal" class="hidden fixed inset-0 bg-black bg-opacity-70 flex justify-center items-center p-4 z-[60]">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-xl overflow-hidden flex flex-col max-h-[90vh]">
+            <div class="p-4 bg-emerald-900 text-white font-bold flex justify-between items-center">
+                <span class="text-sm">🎁 Create New Health Package</span>
+                <button onclick="closeAddHealthPackageModal()" class="text-white text-xl font-bold px-2">&times;</button>
+            </div>
+
+            <div class="p-5 overflow-y-auto flex-1 text-xs space-y-4 bg-gray-50">
+                <!-- 1. Package Name -->
+                <div>
+                    <label for="pkgFormName" class="block font-bold text-gray-800 mb-1 uppercase tracking-wider text-[11px]">1. Package Name *</label>
+                    <input type="text" id="pkgFormName" placeholder="e.g. Master Executive Health Checkup" class="w-full border border-gray-300 p-2.5 rounded-lg text-sm font-bold bg-white focus:outline-none focus:border-emerald-600 shadow-sm">
+                </div>
+
+                <!-- 2. Package Amount / Rate -->
+                <div>
+                    <label for="pkgFormPrice" class="block font-bold text-gray-800 mb-1 uppercase tracking-wider text-[11px]">2. Discounted Package Amount (₹) *</label>
+                    <input type="number" id="pkgFormPrice" placeholder="e.g. 1499" class="w-full border border-gray-300 p-2.5 rounded-lg text-sm font-extrabold text-blue-900 bg-white focus:outline-none focus:border-emerald-600 shadow-sm">
+                </div>
+
+                <!-- 3. Included Tests Checkboxes -->
+                <div>
+                    <div class="flex justify-between items-center mb-1">
+                        <label for="pkgTestSearch" class="block font-bold text-gray-800 uppercase tracking-wider text-[11px]">3. Select Tests to Include in Bundle *</label>
+                        <span id="pkgSelectedTestCount" class="font-extrabold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded text-[11px]">0 Tests Selected</span>
+                    </div>
+
+                    <input type="text" id="pkgTestSearch" onkeyup="filterPkgTestCheckboxes()" placeholder="🔍 Search test name to check/uncheck..." class="w-full border border-gray-300 p-2 rounded-lg text-xs font-semibold mb-2 bg-white">
+
+                    <div id="pkgTestCheckboxesContainer" class="max-h-56 overflow-y-auto border border-gray-200 rounded-lg p-2 bg-white space-y-1">
+                        <!-- Checkboxes dynamically populated -->
+                    </div>
+                </div>
+            </div>
+
+            <div class="p-4 bg-white border-t flex justify-between items-center">
+                <button onclick="closeAddHealthPackageModal()" class="px-4 py-2 rounded-lg border font-bold text-gray-600 hover:bg-gray-100 text-xs">Cancel</button>
+                <button onclick="saveCustomHealthPackageFromForm()" class="bg-emerald-700 hover:bg-emerald-800 text-white font-extrabold px-6 py-2.5 rounded-lg shadow-md text-xs transition">
+                    💾 Save Package
                 </button>
             </div>
         </div>
