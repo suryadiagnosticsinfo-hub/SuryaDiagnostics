@@ -233,6 +233,19 @@
                 </button>
             </div>
         </div>
+
+        <!-- OR 1-CLICK SELECT POPULAR HEALTH PACKAGES BAR -->
+        <div class="mb-3 bg-white p-2.5 rounded-lg border border-emerald-200 shadow-sm">
+            <div class="flex items-center justify-between mb-1.5">
+                <span class="text-[11px] font-extrabold text-emerald-900 uppercase tracking-wider flex items-center gap-1">
+                    🎁 OR 1-CLICK SELECT POPULAR HEALTH PACKAGES:
+                </span>
+                <span class="text-[10px] text-gray-500 font-semibold">Click package button to add all bundled tests in 1-click</span>
+            </div>
+            <div id="quickPackagesButtons" class="flex flex-wrap gap-2">
+                <!-- Dynamically rendered package buttons -->
+            </div>
+        </div>
                 <div class="relative mb-4">
                     <input type="text" id="testSearchInput" aria-label="Search tests" placeholder="🔍 Type test name (e.g. CBC, LFT, Serum Creatinine, HbA1c, Widal) and click to add..." onkeyup="filterTests()" class="w-full border border-gray-300 p-2.5 rounded text-sm focus:outline-none focus:border-blue-500 bg-white shadow-sm font-semibold">
                     <div id="testDropdown" class="hidden max-h-48 overflow-y-auto border border-gray-300 rounded mt-1 bg-white shadow-xl absolute w-full z-20"></div>
@@ -4957,8 +4970,14 @@
                 if (doc && doc.exists) {
                     customTestPricesMaster = doc.data().prices || {};
                 }
+                const pkgDoc = await db.collection('system_config').doc('health_packages').get();
+                if (pkgDoc && pkgDoc.exists && pkgDoc.data().packages) {
+                    healthPackagesMaster = pkgDoc.data().packages;
+                }
+                renderQuickPackagesBar();
             } catch(e) {
-                console.warn("Could not load cloud test prices, using local defaults", e);
+                console.warn("Could not load cloud test prices/packages, using local defaults", e);
+                renderQuickPackagesBar();
             }
         }
 
@@ -5334,6 +5353,39 @@
                 `;
             });
             tbody.innerHTML = html;
+            renderQuickPackagesBar();
+        }
+
+        function renderQuickPackagesBar() {
+            const container = document.getElementById('quickPackagesButtons');
+            if (!container) return;
+            let html = '';
+            healthPackagesMaster.forEach(pkg => {
+                html += `
+                    <button onclick="applyHealthPackageToOrder('${pkg.id}')" type="button" class="bg-gradient-to-r from-emerald-700 to-teal-800 hover:from-emerald-800 hover:to-teal-900 text-white font-bold px-3 py-1.5 rounded-lg text-xs shadow transition flex items-center gap-1.5 transform active:scale-95">
+                        <span>🎁 ${pkg.name}</span>
+                        <span class="bg-amber-400 text-gray-900 font-extrabold px-1.5 py-0.5 rounded text-[10px]">₹${pkg.price}</span>
+                    </button>
+                `;
+            });
+            container.innerHTML = html;
+        }
+
+        function applyHealthPackageToOrder(pkgId) {
+            const pkg = healthPackagesMaster.find(p => p.id === pkgId);
+            if (!pkg) return;
+
+            let addedCount = 0;
+            pkg.tests.forEach(testName => {
+                const exists = registrationOrderedTests.some(t => t.testName === testName);
+                if (!exists) {
+                    addTestToRegistration(testName);
+                    addedCount++;
+                }
+            });
+
+            renderRegistrationTestsTable();
+            alert(`✅ Added '${pkg.name}' (${pkg.tests.length} Tests) for ₹ ${pkg.price} to Order!`);
         }
 
         function openAddHealthPackageForm() {
