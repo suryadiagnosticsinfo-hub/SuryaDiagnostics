@@ -7054,6 +7054,52 @@ fun PhlebotomistHomeScreen(
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var myPhlebName by remember { mutableStateOf(AuthManager.getPhlebotomistName(context)) }
 
+    @SuppressLint("MissingPermission")
+    fun startLiveGpsTracking() {
+        runCatching {
+            val locationManager = context.getSystemService(android.content.Context.LOCATION_SERVICE) as? android.location.LocationManager
+            val currentPhlebUser = AuthManager.getPhlebotomistUserId(context)
+            if (currentPhlebUser.isBlank()) return@runCatching
+
+            val listener = object : android.location.LocationListener {
+                override fun onLocationChanged(loc: android.location.Location) {
+                    com.google.firebase.firestore.FirebaseFirestore.getInstance()
+                        .collection("phlebotomist_users")
+                        .document(currentPhlebUser)
+                        .set(
+                            mapOf(
+                                "lastLat" to loc.latitude,
+                                "lastLng" to loc.longitude,
+                                "lastLocationTime" to System.currentTimeMillis()
+                            ),
+                            com.google.firebase.firestore.SetOptions.merge()
+                        )
+                }
+                @Deprecated("Deprecated in Java")
+                override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) {}
+                override fun onProviderEnabled(provider: String) {}
+                override fun onProviderDisabled(provider: String) {}
+            }
+
+            if (locationManager?.isProviderEnabled(android.location.LocationManager.GPS_PROVIDER) == true) {
+                locationManager.requestLocationUpdates(android.location.LocationManager.GPS_PROVIDER, 5000L, 5f, listener)
+            }
+            if (locationManager?.isProviderEnabled(android.location.LocationManager.NETWORK_PROVIDER) == true) {
+                locationManager.requestLocationUpdates(android.location.LocationManager.NETWORK_PROVIDER, 5000L, 5f, listener)
+            }
+        }
+    }
+
+    val locationPermLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestMultiplePermissions()
+    ) { perms ->
+        val fine = perms[Manifest.permission.ACCESS_FINE_LOCATION] ?: false
+        val coarse = perms[Manifest.permission.ACCESS_COARSE_LOCATION] ?: false
+        if (fine || coarse) {
+            startLiveGpsTracking()
+        }
+    }
+
     fun fetchBookings() {
         isLoading = true
         com.google.firebase.firestore.FirebaseFirestore.getInstance()
@@ -7071,7 +7117,6 @@ fun PhlebotomistHomeScreen(
             }
     }
 
-    @SuppressLint("MissingPermission")
     LaunchedEffect(Unit) {
         fetchBookings()
 
@@ -7090,38 +7135,18 @@ fun PhlebotomistHomeScreen(
                 }
         }
 
-        // Auto-broadcast Live GPS Location to Firestore for Admin Tracking
-        runCatching {
-            val locationManager = context.getSystemService(android.content.Context.LOCATION_SERVICE) as? android.location.LocationManager
-            val isGpsEnabled = locationManager?.isProviderEnabled(android.location.LocationManager.GPS_PROVIDER) ?: false
-            val isNetEnabled = locationManager?.isProviderEnabled(android.location.LocationManager.NETWORK_PROVIDER) ?: false
+        val hasFine = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        val hasCoarse = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
 
-            if (isGpsEnabled || isNetEnabled) {
-                val lastLoc = try {
-                    if (isGpsEnabled) {
-                        locationManager?.getLastKnownLocation(android.location.LocationManager.GPS_PROVIDER)
-                    } else {
-                        locationManager?.getLastKnownLocation(android.location.LocationManager.NETWORK_PROVIDER)
-                    }
-                } catch (_: SecurityException) { null }
-
-                if (lastLoc != null) {
-                    val currentPhlebUser = AuthManager.getPhlebotomistUserId(context)
-                    if (currentPhlebUser.isNotBlank()) {
-                        com.google.firebase.firestore.FirebaseFirestore.getInstance()
-                            .collection("phlebotomist_users")
-                            .document(currentPhlebUser)
-                            .set(
-                                mapOf(
-                                    "lastLat" to lastLoc.latitude,
-                                    "lastLng" to lastLoc.longitude,
-                                    "lastLocationTime" to System.currentTimeMillis()
-                                ),
-                                com.google.firebase.firestore.SetOptions.merge()
-                            )
-                    }
-                }
-            }
+        if (!hasFine && !hasCoarse) {
+            locationPermLauncher.launch(
+                arrayOf(
+                    Manifest.permission.ACCESS_FINE_LOCATION,
+                    Manifest.permission.ACCESS_COARSE_LOCATION
+                )
+            )
+        } else {
+            startLiveGpsTracking()
         }
     }
 
