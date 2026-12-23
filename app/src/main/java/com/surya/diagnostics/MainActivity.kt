@@ -383,12 +383,14 @@ fun AppUpdateCheckerDialog(
                                 field.get(null) as? String ?: "UNIVERSAL"
                             } catch (_: Throwable) { "UNIVERSAL" }
 
-                            updateUrl = url.ifBlank {
-                                if (role == "PHLEBOTOMIST") {
-                                    "https://suryadiagnostics-b490e.web.app/downloads/Surya_Phlebotomist_Mobile.apk"
-                                } else {
-                                    "https://suryadiagnostics-b490e.web.app/downloads/Surya_Admin_Mobile.apk"
-                                }
+                            val defaultPhlebUrl = "https://github.com/suryadiagnosticsinfo-hub/SuryaDiagnostics/releases/download/v1.12/Surya_Phlebotomist_Mobile.apk"
+                            val defaultAdminUrl = "https://github.com/suryadiagnosticsinfo-hub/SuryaDiagnostics/releases/download/v1.12/Surya_Admin_Mobile.apk"
+
+                            updateUrl = if (role == "PHLEBOTOMIST") {
+                                val cloudPhlebUrl = doc.getString("phlebotomistUpdateUrl")
+                                if (!cloudPhlebUrl.isNullOrBlank()) cloudPhlebUrl else defaultPhlebUrl
+                            } else {
+                                if (url.isNotBlank() && !url.contains("Phlebotomist", ignoreCase = true)) url else defaultAdminUrl
                             }
                             releaseNotes = notes
                             showUpdateDialog = true
