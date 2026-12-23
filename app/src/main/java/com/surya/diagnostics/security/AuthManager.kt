@@ -11,6 +11,7 @@ object AuthManager {
 
     private const val KEY_PHLEBOTOMIST_USER_ID = "phlebotomist_user_id"
     private const val KEY_PHLEBOTOMIST_PASSWORD = "phlebotomist_password"
+    private const val KEY_PHLEBOTOMIST_NAME = "phlebotomist_name"
 
     fun getUserId(context: Context): String {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -25,6 +26,16 @@ object AuthManager {
     fun getPhlebotomistUserId(context: Context): String {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         return prefs.getString(KEY_PHLEBOTOMIST_USER_ID, "1996") ?: "1996"
+    }
+
+    fun getPhlebotomistName(context: Context): String {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        return prefs.getString(KEY_PHLEBOTOMIST_NAME, "Default Phlebotomist") ?: "Default Phlebotomist"
+    }
+
+    fun setPhlebotomistName(context: Context, name: String) {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putString(KEY_PHLEBOTOMIST_NAME, name.trim()).apply()
     }
 
     fun getPhlebotomistPassword(context: Context): String {

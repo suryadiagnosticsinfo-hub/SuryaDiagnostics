@@ -2964,6 +2964,7 @@ fun AdminPhlebotomistsLiveMapScreen(
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
     var phlebList by remember { mutableStateOf<List<Map<String, Any>>>(emptyList()) }
+    var activeAssignments by remember { mutableStateOf<List<Map<String, Any>>>(emptyList()) }
     var isLoading by remember { mutableStateOf(true) }
     var showManageDialog by remember { mutableStateOf(false) }
 
@@ -2980,6 +2981,17 @@ fun AdminPhlebotomistsLiveMapScreen(
                 }
                 phlebList = list
                 isLoading = false
+            }
+
+        com.google.firebase.firestore.FirebaseFirestore.getInstance()
+            .collection("home_sample_requests")
+            .addSnapshotListener { snapshot, _ ->
+                if (snapshot != null) {
+                    val list = snapshot.documents.mapNotNull { doc ->
+                        doc.data?.plus("id" to doc.id)
+                    }
+                    activeAssignments = list
+                }
             }
     }
 
@@ -3074,6 +3086,31 @@ fun AdminPhlebotomistsLiveMapScreen(
                                         color = if (isRecentlyActive && lat != null) Color(0xFF2E7D32) else Color.Gray,
                                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                                     )
+                                }
+                            }
+
+                            val currentTask = activeAssignments.firstOrNull { b ->
+                                val bStatus = b["status"]?.toString() ?: ""
+                                val bPhleb = b["acceptedPhlebName"]?.toString() ?: ""
+                                bStatus == "ACCEPTED" && (bPhleb.contains(uid, ignoreCase = true) || (name.isNotBlank() && bPhleb.contains(name, ignoreCase = true)))
+                            }
+
+                            if (currentTask != null) {
+                                val taskBookingId = currentTask["id"]?.toString() ?: currentTask["bookingId"]?.toString() ?: ""
+                                val taskPatientName = currentTask["name"]?.toString() ?: "Patient"
+                                val taskAddress = currentTask["address"]?.toString() ?: ""
+
+                                Spacer(Modifier.height(6.dp))
+                                Surface(
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = Color(0xFFE3F2FD),
+                                    border = BorderStroke(1.dp, Color(0xFF90CAF9)),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Column(modifier = Modifier.padding(8.dp)) {
+                                        Text("🛵 ACCEPTED & ON WAY TO TASK: #$taskBookingId ($taskPatientName)", fontWeight = FontWeight.Bold, fontSize = 11.sp, color = Color(0xFF0D47A1))
+                                        Text("📍 Patient Address: $taskAddress", fontSize = 10.sp, color = Color(0xFF1565C0))
+                                    }
                                 }
                             }
 
@@ -7015,6 +7052,7 @@ fun PhlebotomistHomeScreen(
     var bookings by remember { mutableStateOf<List<Map<String, Any>>>(emptyList()) }
     var isLoading by remember { mutableStateOf(true) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
+    var myPhlebName by remember { mutableStateOf(AuthManager.getPhlebotomistName(context)) }
 
     fun fetchBookings() {
         isLoading = true
@@ -7036,6 +7074,21 @@ fun PhlebotomistHomeScreen(
     @SuppressLint("MissingPermission")
     LaunchedEffect(Unit) {
         fetchBookings()
+
+        val uid = AuthManager.getPhlebotomistUserId(context)
+        if (uid.isNotBlank()) {
+            com.google.firebase.firestore.FirebaseFirestore.getInstance()
+                .collection("phlebotomist_users")
+                .document(uid)
+                .get()
+                .addOnSuccessListener { doc ->
+                    val name = doc?.getString("name")
+                    if (!name.isNullOrBlank()) {
+                        myPhlebName = name
+                        AuthManager.setPhlebotomistName(context, name)
+                    }
+                }
+        }
 
         // Auto-broadcast Live GPS Location to Firestore for Admin Tracking
         runCatching {
