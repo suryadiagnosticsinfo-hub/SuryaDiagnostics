@@ -7059,6 +7059,26 @@ fun PhlebotomistHomeScreen(
     var isLoading by remember { mutableStateOf(true) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var myPhlebName by remember { mutableStateOf(AuthManager.getPhlebotomistName(context)) }
+    var activeRingtone by remember { mutableStateOf<android.media.Ringtone?>(null) }
+    var activeAlertBooking by remember { mutableStateOf<Map<String, Any>?>(null) }
+
+    fun playOrderRingtone() {
+        try {
+            activeRingtone?.stop()
+            val ringtoneUri = android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_RINGTONE)
+                ?: android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_NOTIFICATION)
+            val r = android.media.RingtoneManager.getRingtone(context, ringtoneUri)
+            r.play()
+            activeRingtone = r
+        } catch (_: Exception) {}
+    }
+
+    fun stopOrderRingtone() {
+        try {
+            activeRingtone?.stop()
+            activeRingtone = null
+        } catch (_: Exception) {}
+    }
 
     @SuppressLint("MissingPermission")
     fun startLiveGpsTracking() {
@@ -7140,6 +7160,15 @@ fun PhlebotomistHomeScreen(
                 val list = result.documents.mapNotNull { doc ->
                     doc.data?.plus("id" to doc.id)
                 }.sortedByDescending { (it["createdAt"] as? Long) ?: 0L }
+
+                val pendingBookings = list.filter { (it["status"]?.toString() ?: "PENDING") == "PENDING" }
+                val newestPending = pendingBookings.firstOrNull()
+
+                if (newestPending != null && activeAlertBooking?.get("id") != newestPending["id"]) {
+                    activeAlertBooking = newestPending
+                    playOrderRingtone()
+                }
+
                 bookings = list
                 isLoading = false
             }
@@ -7218,6 +7247,78 @@ fun PhlebotomistHomeScreen(
             }
         }
     ) { padding ->
+        activeAlertBooking?.let { alert ->
+            val alertDocId = alert["id"]?.toString() ?: alert["bookingId"]?.toString() ?: ""
+            val alertName = alert["name"]?.toString() ?: "Patient"
+            val alertAddress = alert["address"]?.toString() ?: ""
+            val alertTests = alert["tests"]?.toString() ?: ""
+            val myUid = AuthManager.getPhlebotomistUserId(context).ifBlank { "Phlebotomist" }
+            val displayName = if (myPhlebName.isNotBlank() && myPhlebName != "Default Phlebotomist") "$myPhlebName ($myUid)" else myUid
+
+            AlertDialog(
+                onDismissRequest = {
+                    stopOrderRingtone()
+                    activeAlertBooking = null
+                },
+                title = {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("🔔 NEW SAMPLE COLLECTION REQUEST!", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = Color(0xFF2E7D32))
+                    }
+                },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Patient: $alertName", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = Navy)
+                        Text("📍 Address: $alertAddress", fontSize = 12.sp, color = Color.DarkGray)
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = Color(0xFFE0F2F1),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(modifier = Modifier.padding(8.dp)) {
+                                Text("🧪 Tests: $alertTests", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = Color(0xFF004D40))
+                            }
+                        }
+                        Text("🔔 Order Ringtone is playing... Tap ACCEPT below to confirm!", fontSize = 11.sp, color = Color(0xFFC62828), fontWeight = FontWeight.Bold)
+                    }
+                },
+                confirmButton = {
+                    Button(
+                        onClick = {
+                            stopOrderRingtone()
+                            if (alertDocId.isNotBlank()) {
+                                com.google.firebase.firestore.FirebaseFirestore.getInstance()
+                                    .collection("home_sample_requests")
+                                    .document(alertDocId)
+                                    .set(
+                                        mapOf(
+                                            "status" to "ACCEPTED",
+                                            "acceptedPhlebName" to displayName,
+                                            "updatedAt" to System.currentTimeMillis()
+                                        ),
+                                        com.google.firebase.firestore.SetOptions.merge()
+                                    )
+                                Toast.makeText(context, "🛵 Booking Accepted by $displayName! On the way to patient...", Toast.LENGTH_SHORT).show()
+                            }
+                            activeAlertBooking = null
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2E7D32)),
+                        modifier = Modifier.fillMaxWidth().height(48.dp)
+                    ) {
+                        Text("🟢 ACCEPT BOOKING (STOP RINGTONE)", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    }
+                },
+                dismissButton = {
+                    TextButton(
+                        onClick = {
+                            stopOrderRingtone()
+                            activeAlertBooking = null
+                        }
+                    ) {
+                        Text("Dismiss", color = Color.Gray)
+                    }
+                }
+            )
+        }
         Column(
             modifier = Modifier
                 .fillMaxSize()
