@@ -42,6 +42,7 @@ import com.surya.diagnostics.security.AuthManager
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.border
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -2960,6 +2961,92 @@ fun ChangePasswordDialog(
                 Text("Cancel")
             }
         }
+    )
+}
+
+@Composable
+fun EmbeddedLiveTrackerMap(
+    phlebName: String,
+    lat: Double,
+    lng: Double,
+    patientName: String = "",
+    patientLat: Double? = null,
+    patientLng: Double? = null
+) {
+    val htmlContent = remember(phlebName, lat, lng, patientName, patientLat, patientLng) {
+        val pLatStr = patientLat?.toString() ?: "null"
+        val pLngStr = patientLng?.toString() ?: "null"
+        """
+        <!DOCTYPE html>
+        <html>
+        <head>
+            <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+            <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+            <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+            <style>
+                html, body, #map { width: 100%; height: 100%; margin: 0; padding: 0; background: #f5f5f5; }
+                .bike-icon-box { font-size: 28px; text-align: center; filter: drop-shadow(0px 3px 3px rgba(0,0,0,0.4)); }
+                .home-icon-box { font-size: 28px; text-align: center; filter: drop-shadow(0px 3px 3px rgba(0,0,0,0.4)); }
+                .leaflet-control-attribution { display: none !important; }
+            </style>
+        </head>
+        <body>
+            <div id="map"></div>
+            <script>
+                var map = L.map('map', { zoomControl: false }).setView([$lat, $lng], 15);
+                L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 }).addTo(map);
+
+                var bikeIcon = L.divIcon({
+                    html: '<div class="bike-icon-box">🚴</div>',
+                    iconSize: [36, 36],
+                    iconAnchor: [18, 18],
+                    className: 'custom-bike-container'
+                });
+
+                var bikeMarker = L.marker([$lat, $lng], {icon: bikeIcon}).addTo(map)
+                    .bindPopup("<b>🚴 $phlebName</b><br>Live Moving GPS").openPopup();
+
+                var pLat = $pLatStr;
+                var pLng = $pLngStr;
+                if (pLat && pLng) {
+                    var homeIcon = L.divIcon({
+                        html: '<div class="home-icon-box">🏠</div>',
+                        iconSize: [36, 36],
+                        iconAnchor: [18, 18],
+                        className: 'custom-home-container'
+                    });
+                    var homeMarker = L.marker([pLat, pLng], {icon: homeIcon}).addTo(map)
+                        .bindPopup("<b>🏠 $patientName</b><br>Sample Collection Site");
+                    
+                    var bounds = L.latLngBounds([[$lat, $lng], [pLat, pLng]]);
+                    map.fitBounds(bounds, {padding: [40, 40]});
+                    L.polyline([[$lat, $lng], [pLat, pLng]], {color: '#1565C0', weight: 4, dashArray: '6, 8'}).addTo(map);
+                }
+            </script>
+        </body>
+        </html>
+        """.trimIndent()
+    }
+
+    AndroidView(
+        factory = { ctx ->
+            android.webkit.WebView(ctx).apply {
+                settings.javaScriptEnabled = true
+                settings.domStorageEnabled = true
+                settings.useWideViewPort = true
+                settings.loadWithOverviewMode = true
+                webViewClient = android.webkit.WebViewClient()
+                loadDataWithBaseURL("https://openstreetmap.org", htmlContent, "text/html", "UTF-8", null)
+            }
+        },
+        update = { webView ->
+            webView.loadDataWithBaseURL("https://openstreetmap.org", htmlContent, "text/html", "UTF-8", null)
+        },
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(220.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .border(1.dp, Color(0xFFE0E0E0), RoundedCornerShape(12.dp))
     )
 }
 
