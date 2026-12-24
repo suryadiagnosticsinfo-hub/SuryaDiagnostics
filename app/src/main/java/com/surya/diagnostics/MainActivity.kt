@@ -7228,16 +7228,37 @@ fun PhlebotomistHomeScreen(
             val hasCoarseGps = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
             val isGpsGranted = hasFineGps || hasCoarseGps
 
+            val locationManager = context.getSystemService(android.content.Context.LOCATION_SERVICE) as? android.location.LocationManager
+            val isGpsHardwareOn = (locationManager?.isProviderEnabled(android.location.LocationManager.GPS_PROVIDER) == true) ||
+                                  (locationManager?.isProviderEnabled(android.location.LocationManager.NETWORK_PROVIDER) == true)
+
+            val isGpsFullyActive = isGpsGranted && isGpsHardwareOn
+
             Surface(
-                color = if (isGpsGranted) Color(0xFFE8F5E9) else Color(0xFFFFEBEE),
+                color = if (isGpsFullyActive) Color(0xFFE8F5E9) else Color(0xFFFFEBEE),
                 modifier = Modifier.fillMaxWidth().clickable {
                     if (!isGpsGranted) {
-                        locationPermLauncher.launch(
-                            arrayOf(
-                                Manifest.permission.ACCESS_FINE_LOCATION,
-                                Manifest.permission.ACCESS_COARSE_LOCATION
+                        try {
+                            locationPermLauncher.launch(
+                                arrayOf(
+                                    Manifest.permission.ACCESS_FINE_LOCATION,
+                                    Manifest.permission.ACCESS_COARSE_LOCATION
+                                )
                             )
-                        )
+                        } catch (_: Exception) {}
+                        try {
+                            val settingsIntent = Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                                data = Uri.fromParts("package", context.packageName, null)
+                            }
+                            context.startActivity(settingsIntent)
+                            Toast.makeText(context, "📍 Please Enable 'Location' in App Permissions!", Toast.LENGTH_LONG).show()
+                        } catch (_: Exception) {}
+                    } else if (!isGpsHardwareOn) {
+                        try {
+                            val gpsIntent = Intent(android.provider.Settings.ACTION_LOCATION_SOURCE_SETTINGS)
+                            context.startActivity(gpsIntent)
+                            Toast.makeText(context, "📍 Please Turn ON 'Location / GPS' Toggle in Phone Settings!", Toast.LENGTH_LONG).show()
+                        } catch (_: Exception) {}
                     }
                 }
             ) {
@@ -7247,12 +7268,16 @@ fun PhlebotomistHomeScreen(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(
-                        text = if (isGpsGranted) "🟢 Live GPS Tracking: ACTIVE & STREAMING" else "⚠️ GPS Location Disabled! Tap here to ALLOW GPS Location",
+                        text = when {
+                            isGpsFullyActive -> "🟢 Live GPS Tracking: ACTIVE & STREAMING"
+                            !isGpsGranted -> "⚠️ Location Permission Missing! Tap to ALLOW in App Settings"
+                            else -> "⚠️ Phone GPS Hardware OFF! Tap to TURN ON GPS in Phone Settings"
+                        },
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
-                        color = if (isGpsGranted) Color(0xFF2E7D32) else Color(0xFFC62828)
+                        color = if (isGpsFullyActive) Color(0xFF2E7D32) else Color(0xFFC62828)
                     )
-                    if (!isGpsGranted) {
+                    if (!isGpsFullyActive) {
                         Text("📍 Enable GPS", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFFC62828))
                     }
                 }
