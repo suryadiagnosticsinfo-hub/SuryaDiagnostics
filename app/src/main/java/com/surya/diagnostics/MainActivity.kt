@@ -3058,8 +3058,9 @@ fun AdminPhlebotomistsLiveMapScreen(
                     val lat = (item["lastLat"] as? Number)?.toDouble()
                     val lng = (item["lastLng"] as? Number)?.toDouble()
                     val lastTime = (item["lastLocationTime"] as? Number)?.toLong() ?: 0L
+                    val statusStr = item["status"]?.toString() ?: "ACTIVE"
 
-                    val isRecentlyActive = (System.currentTimeMillis() - lastTime) < 30 * 60 * 1000
+                    val isOnline = statusStr.equals("ACTIVE", ignoreCase = true) || (lastTime > 0 && (System.currentTimeMillis() - lastTime) < 24 * 60 * 60 * 1000L)
 
                     Card(
                         shape = RoundedCornerShape(12.dp),
@@ -3083,13 +3084,13 @@ fun AdminPhlebotomistsLiveMapScreen(
 
                                 Surface(
                                     shape = RoundedCornerShape(16.dp),
-                                    color = if (isRecentlyActive && lat != null) Color(0xFFE8F5E9) else Color(0xFFF5F5F5)
+                                    color = if (isOnline) Color(0xFFE8F5E9) else Color(0xFFF5F5F5)
                                 ) {
                                     Text(
-                                        text = if (isRecentlyActive && lat != null) "🟢 ONLINE" else "⚪ OFFLINE",
+                                        text = if (isOnline) "🟢 ONLINE" else "⚪ OFFLINE",
                                         fontSize = 10.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = if (isRecentlyActive && lat != null) Color(0xFF2E7D32) else Color.Gray,
+                                        color = if (isOnline) Color(0xFF2E7D32) else Color.Gray,
                                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                                     )
                                 }
@@ -7179,6 +7180,17 @@ fun PhlebotomistHomeScreen(
 
         val uid = AuthManager.getPhlebotomistUserId(context)
         if (uid.isNotBlank()) {
+            com.google.firebase.firestore.FirebaseFirestore.getInstance()
+                .collection("phlebotomist_users")
+                .document(uid)
+                .set(
+                    mapOf(
+                        "status" to "ACTIVE",
+                        "lastLocationTime" to System.currentTimeMillis()
+                    ),
+                    com.google.firebase.firestore.SetOptions.merge()
+                )
+
             com.google.firebase.firestore.FirebaseFirestore.getInstance()
                 .collection("phlebotomist_users")
                 .document(uid)
