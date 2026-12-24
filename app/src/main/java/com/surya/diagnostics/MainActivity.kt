@@ -378,15 +378,19 @@ fun AppUpdateCheckerDialog(
 
                         if (latestCode > currentVersionCode) {
                             latestVersionName = vName
-                            val role = try {
+                            val prefs = context.getSharedPreferences("surya_auth_prefs", android.content.Context.MODE_PRIVATE)
+                            val loggedInRole = prefs.getString("user_role", "") ?: ""
+                            val buildRole = try {
                                 val field = BuildConfig::class.java.getField("APP_ROLE")
                                 field.get(null) as? String ?: "UNIVERSAL"
                             } catch (_: Throwable) { "UNIVERSAL" }
 
+                            val isPhlebApp = buildRole == "PHLEBOTOMIST" || loggedInRole == "PHLEBOTOMIST"
+
                             val defaultPhlebUrl = "https://github.com/suryadiagnosticsinfo-hub/SuryaDiagnostics/releases/download/v1.12/Surya_Phlebotomist_Mobile.apk"
                             val defaultAdminUrl = "https://github.com/suryadiagnosticsinfo-hub/SuryaDiagnostics/releases/download/v1.12/Surya_Admin_Mobile.apk"
 
-                            updateUrl = if (role == "PHLEBOTOMIST") {
+                            updateUrl = if (isPhlebApp) {
                                 val cloudPhlebUrl = doc.getString("phlebotomistUpdateUrl")
                                 if (!cloudPhlebUrl.isNullOrBlank()) cloudPhlebUrl else defaultPhlebUrl
                             } else {
@@ -1252,109 +1256,109 @@ fun IndentStoreScreen(
 
     if (showAddItemDialog) {
         AlertDialog(
-            onDismissRequest = { showAddItemDialog = false },
-            title = { Text("Add Inventory Item / Reagent", fontWeight = FontWeight.Bold) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Quick Pick Standard Lab Item:", fontSize = 12.sp, color = Color.Gray)
-                    Row(
-                        modifier = Modifier.horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        listOf(
-                            Triple("Glucose Kit", "Biochemistry (CHEM-7)", "Kits"),
-                            Triple("Urea Kit", "Biochemistry (CHEM-7)", "Kits"),
-                            Triple("Creatinine Kit", "Biochemistry (CHEM-7)", "Kits"),
-                            Triple("Erba H360 Diluent", "Hematology (Erba H360)", "20L Box"),
-                            Triple("Erba H360 Lyse", "Hematology (Erba H360)", "500ml Bottle"),
-                            Triple("Reagent Pack (Na,K,Cl)", "Electrolytes (Sensa Core)", "Pack"),
-                            Triple("HbA1c Cards", "Finecare FIA", "Cards"),
-                            Triple("Dengue Rapid Cards", "Rapid Cards", "Cards"),
-                            Triple("EDTA Tubes (Purple)", "Consumables", "Tubes"),
-                            Triple("Serum Tubes (Red)", "Consumables", "Tubes"),
-                            Triple("Fluoride Tubes (Grey)", "Consumables", "Tubes"),
-                            Triple("Glass Slides", "Consumables", "Pcs"),
-                            Triple("Spirit Swabs", "Consumables", "Boxes")
-                        ).forEach { (quickName, quickCat, quickUnit) ->
-                            SuggestionChip(
-                                onClick = {
-                                    newItemName = quickName
-                                    newItemCategory = quickCat
-                                    newItemUnit = quickUnit
-                                },
-                                label = { Text(quickName, fontSize = 11.sp) }
+                    onDismissRequest = { showAddItemDialog = false },
+                    title = { Text("Add Inventory Item / Reagent", fontWeight = FontWeight.Bold) },
+                    text = {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Text("Quick Pick Standard Lab Item:", fontSize = 12.sp, color = Color.Gray)
+                            Row(
+                                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                listOf(
+                                    Triple("Glucose Kit", "Biochemistry (CHEM-7)", "Kits"),
+                                    Triple("Urea Kit", "Biochemistry (CHEM-7)", "Kits"),
+                                    Triple("Creatinine Kit", "Biochemistry (CHEM-7)", "Kits"),
+                                    Triple("Erba H360 Diluent", "Hematology (Erba H360)", "20L Box"),
+                                    Triple("Erba H360 Lyse", "Hematology (Erba H360)", "500ml Bottle"),
+                                    Triple("Reagent Pack (Na,K,Cl)", "Electrolytes (Sensa Core)", "Pack"),
+                                    Triple("HbA1c Cards", "Finecare FIA", "Cards"),
+                                    Triple("Dengue Rapid Cards", "Rapid Cards", "Cards"),
+                                    Triple("EDTA Tubes (Purple)", "Consumables", "Tubes"),
+                                    Triple("Serum Tubes (Red)", "Consumables", "Tubes"),
+                                    Triple("Fluoride Tubes (Grey)", "Consumables", "Tubes"),
+                                    Triple("Glass Slides", "Consumables", "Pcs"),
+                                    Triple("Spirit Swabs", "Consumables", "Boxes")
+                                ).forEach { (quickName, quickCat, quickUnit) ->
+                                    SuggestionChip(
+                                        onClick = {
+                                            newItemName = quickName
+                                            newItemCategory = quickCat
+                                            newItemUnit = quickUnit
+                                        },
+                                        label = { Text(quickName, fontSize = 11.sp) }
+                                    )
+                                }
+                            }
+
+                            OutlinedTextField(
+                                value = newItemName,
+                                onValueChange = { newItemName = it },
+                                label = { Text("Item / Reagent Name *") },
+                                placeholder = { Text("e.g. Glucose Kit, EDTA Tubes") },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth()
                             )
-                        }
-                    }
 
-                    OutlinedTextField(
-                        value = newItemName,
-                        onValueChange = { newItemName = it },
-                        label = { Text("Item / Reagent Name *") },
-                        placeholder = { Text("e.g. Glucose Kit, EDTA Tubes") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
+                            OutlinedTextField(
+                                value = newItemCategory,
+                                onValueChange = { newItemCategory = it },
+                                label = { Text("Category *") },
+                                placeholder = { Text("e.g. Biochemistry, Hematology, Consumables") },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth()
+                            )
 
-                    OutlinedTextField(
-                        value = newItemCategory,
-                        onValueChange = { newItemCategory = it },
-                        label = { Text("Category *") },
-                        placeholder = { Text("e.g. Biochemistry, Hematology, Consumables") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedTextField(
-                            value = newItemStock,
-                            onValueChange = { newItemStock = it },
-                            label = { Text("Stock Count") },
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                            singleLine = true,
-                            modifier = Modifier.weight(1f)
-                        )
-
-                        OutlinedTextField(
-                            value = newItemUnit,
-                            onValueChange = { newItemUnit = it },
-                            label = { Text("Unit") },
-                            placeholder = { Text("Kits, Tubes, Pcs") },
-                            singleLine = true,
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                }
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        val count = newItemStock.toIntOrNull() ?: 10
-                        if (newItemName.isNotBlank()) {
-                            onAddItem(
-                                com.surya.diagnostics.data.InventoryEntity(
-                                    itemName = newItemName.trim(),
-                                    category = newItemCategory.trim().ifBlank { "General Store" },
-                                    stockCount = count,
-                                    unit = newItemUnit.trim().ifBlank { "Pcs" }
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OutlinedTextField(
+                                    value = newItemStock,
+                                    onValueChange = { newItemStock = it },
+                                    label = { Text("Stock Count") },
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                    singleLine = true,
+                                    modifier = Modifier.weight(1f)
                                 )
-                            )
-                            newItemName = ""
-                            showAddItemDialog = false
+
+                                OutlinedTextField(
+                                    value = newItemUnit,
+                                    onValueChange = { newItemUnit = it },
+                                    label = { Text("Unit") },
+                                    placeholder = { Text("Kits, Tubes, Pcs") },
+                                    singleLine = true,
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                        }
+                    },
+                    confirmButton = {
+                        Button(
+                            onClick = {
+                                val count = newItemStock.toIntOrNull() ?: 10
+                                if (newItemName.isNotBlank()) {
+                                    onAddItem(
+                                        com.surya.diagnostics.data.InventoryEntity(
+                                            itemName = newItemName.trim(),
+                                            category = newItemCategory.trim().ifBlank { "General Store" },
+                                            stockCount = count,
+                                            unit = newItemUnit.trim().ifBlank { "Pcs" }
+                                        )
+                                    )
+                                    newItemName = ""
+                                    showAddItemDialog = false
+                                }
+                            }
+                        ) {
+                            Text("Add to Store")
+                        }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { showAddItemDialog = false }) {
+                            Text("Cancel")
                         }
                     }
-                ) {
-                    Text("Add to Store")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showAddItemDialog = false }) {
-                    Text("Cancel")
-                }
+                )
             }
-        )
-    }
-}
+        }
 
 @Suppress("unused")
 @Composable
@@ -7063,6 +7067,28 @@ fun PhlebotomistHomeScreen(
             val currentPhlebUser = AuthManager.getPhlebotomistUserId(context)
             if (currentPhlebUser.isBlank()) return@runCatching
 
+            val lastLoc = try {
+                if (locationManager?.isProviderEnabled(android.location.LocationManager.GPS_PROVIDER) == true) {
+                    locationManager.getLastKnownLocation(android.location.LocationManager.GPS_PROVIDER)
+                } else if (locationManager?.isProviderEnabled(android.location.LocationManager.NETWORK_PROVIDER) == true) {
+                    locationManager.getLastKnownLocation(android.location.LocationManager.NETWORK_PROVIDER)
+                } else null
+            } catch (_: SecurityException) { null }
+
+            if (lastLoc != null) {
+                com.google.firebase.firestore.FirebaseFirestore.getInstance()
+                    .collection("phlebotomist_users")
+                    .document(currentPhlebUser)
+                    .set(
+                        mapOf(
+                            "lastLat" to lastLoc.latitude,
+                            "lastLng" to lastLoc.longitude,
+                            "lastLocationTime" to System.currentTimeMillis()
+                        ),
+                        com.google.firebase.firestore.SetOptions.merge()
+                    )
+            }
+
             val listener = object : android.location.LocationListener {
                 override fun onLocationChanged(loc: android.location.Location) {
                     com.google.firebase.firestore.FirebaseFirestore.getInstance()
@@ -7192,22 +7218,57 @@ fun PhlebotomistHomeScreen(
             }
         }
     ) { padding ->
-        Box(
+        Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
                 .background(ScreenBackground)
         ) {
-            if (isLoading) {
-                CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
-            } else if (bookings.isEmpty()) {
-                Text(
-                    text = "No home collection requests found.",
-                    modifier = Modifier.align(Alignment.Center),
-                    fontSize = 14.sp,
-                    color = Color.Gray
-                )
-            } else {
+            val hasFineGps = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+            val hasCoarseGps = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+            val isGpsGranted = hasFineGps || hasCoarseGps
+
+            Surface(
+                color = if (isGpsGranted) Color(0xFFE8F5E9) else Color(0xFFFFEBEE),
+                modifier = Modifier.fillMaxWidth().clickable {
+                    if (!isGpsGranted) {
+                        locationPermLauncher.launch(
+                            arrayOf(
+                                Manifest.permission.ACCESS_FINE_LOCATION,
+                                Manifest.permission.ACCESS_COARSE_LOCATION
+                            )
+                        )
+                    }
+                }
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp).fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = if (isGpsGranted) "🟢 Live GPS Tracking: ACTIVE & STREAMING" else "⚠️ GPS Location Disabled! Tap here to ALLOW GPS Location",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = if (isGpsGranted) Color(0xFF2E7D32) else Color(0xFFC62828)
+                    )
+                    if (!isGpsGranted) {
+                        Text("📍 Enable GPS", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFFC62828))
+                    }
+                }
+            }
+
+            Box(modifier = Modifier.fillMaxSize().weight(1f)) {
+                if (isLoading) {
+                    CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
+                } else if (bookings.isEmpty()) {
+                    Text(
+                        text = "No home collection requests found.",
+                        modifier = Modifier.align(Alignment.Center),
+                        fontSize = 14.sp,
+                        color = Color.Gray
+                    )
+                } else {
                 LazyColumn(
                     modifier = Modifier
                         .fillMaxSize()
@@ -7430,4 +7491,5 @@ fun PhlebotomistHomeScreen(
             }
         }
     }
+}
 }
