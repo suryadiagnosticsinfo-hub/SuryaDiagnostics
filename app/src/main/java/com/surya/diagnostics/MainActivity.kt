@@ -811,9 +811,11 @@ fun LISDashboard() {
                             scope.launch {
                                 runCatching {
                                     withContext(Dispatchers.IO) {
+                                        val freshParams = testParameterDao.getAllParametersSync().filter { param -> selectedTests.any { it.id == param.testId } }
+                                        val paramsToUse = if (freshParams.isNotEmpty()) freshParams else testParameters.filter { param -> selectedTests.any { it.id == param.testId } }
                                         createPatientReportPdf(
                                             context, patient,
-                                            selectedTests, testParameters, withHeader, withWatermark
+                                            selectedTests, paramsToUse, withHeader, withWatermark
                                         )
                                     }
                                 }.onSuccess { sharePdf(context, it) }
@@ -826,9 +828,11 @@ fun LISDashboard() {
                             scope.launch {
                                 runCatching {
                                     withContext(Dispatchers.IO) {
+                                        val freshParams = testParameterDao.getAllParametersSync().filter { param -> selectedTests.any { it.id == param.testId } }
+                                        val paramsToUse = if (freshParams.isNotEmpty()) freshParams else testParameters.filter { param -> selectedTests.any { it.id == param.testId } }
                                         createPatientReportPdf(
                                             context, patient,
-                                            selectedTests, testParameters, withHeader, withWatermark
+                                            selectedTests, paramsToUse, withHeader, withWatermark
                                         )
                                     }
                                 }.onSuccess { viewPdf(context, it) }
@@ -841,9 +845,11 @@ fun LISDashboard() {
                             scope.launch {
                                 runCatching {
                                     withContext(Dispatchers.IO) {
+                                        val freshParams = testParameterDao.getAllParametersSync().filter { param -> selectedTests.any { it.id == param.testId } }
+                                        val paramsToUse = if (freshParams.isNotEmpty()) freshParams else testParameters.filter { param -> selectedTests.any { it.id == param.testId } }
                                         createPatientReportPdf(
                                             context, patient,
-                                            selectedTests, testParameters, withHeader, withWatermark
+                                            selectedTests, paramsToUse, withHeader, withWatermark
                                         )
                                     }
                                 }.onSuccess { printPdf(context, it) }

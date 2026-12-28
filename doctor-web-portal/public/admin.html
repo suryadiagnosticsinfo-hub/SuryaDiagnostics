@@ -2277,23 +2277,46 @@
             }
 
             const age = ageVal + " " + ageType;
-            let id = 91330001;
+            let id = 63830057;
 
             try {
-                const snapshot = await db.collection('reports').orderBy('patientId', 'desc').limit(1).get();
+                const snapshot = await db.collection('reports').orderBy('patientId', 'desc').limit(20).get();
                 if (!snapshot.empty) {
                     snapshot.forEach(doc => {
-                        const lastId = doc.data().patientId;
-                        if (lastId && !isNaN(lastId)) id = Math.max(91330001, parseInt(lastId) + 1);
+                        const lastId = parseInt(doc.data().patientId);
+                        if (!isNaN(lastId) && lastId >= 63830000 && lastId < 90000000) {
+                            id = Math.max(id, lastId + 1);
+                        }
                     });
                 }
             } catch (e) {
                 console.warn("Could not fetch last ID, using fallback", e);
             }
 
-            let umrNo = id.toString();
+            let nextBillNo = "91330001";
+            try {
+                let highestBillNum = 91330000;
+                const billSnapshot = await db.collection('reports').get();
+                if (!billSnapshot.empty) {
+                    billSnapshot.forEach(doc => {
+                        const bStr = doc.data().billNo;
+                        if (bStr && !isNaN(bStr)) {
+                            const bNum = parseInt(bStr);
+                            if (bNum >= 91330000) {
+                                highestBillNum = Math.max(highestBillNum, bNum);
+                            }
+                        }
+                    });
+                }
+                nextBillNo = String(highestBillNum + 1);
+            } catch (e) {}
+
+            let patientIdToUse = id;
+            let umrNo = "UMR" + id;
+
             if (selectedOldPatient) {
-                umrNo = selectedOldPatient.umrNo ? selectedOldPatient.umrNo.toString() : selectedOldPatient.patientId.toString();
+                patientIdToUse = Number(selectedOldPatient.patientId || selectedOldPatient.id) || id;
+                umrNo = selectedOldPatient.umrNo ? selectedOldPatient.umrNo.toString() : ("UMR" + patientIdToUse);
             }
 
             let totalSubtotal = 0;
@@ -2327,7 +2350,7 @@
             const isBillingEnabled = document.getElementById('enableBillingCheckbox') ? document.getElementById('enableBillingCheckbox').checked : true;
 
             pendingSaveRegistrationPayload = {
-                id, umrNo, name, age, gender, mobile, doctor, testsData, totalSubtotal, totalDiscount, netPayable
+                id: patientIdToUse, umrNo, billNo: nextBillNo, name, age, gender, mobile, doctor, testsData, totalSubtotal, totalDiscount, netPayable
             };
 
             if (isBillingEnabled) {
@@ -2536,6 +2559,7 @@
             const payload = {
                 patientId: p.id,
                 umrNo: p.umrNo,
+                billNo: p.billNo,
                 name: p.name,
                 age: p.age,
                 gender: p.gender,
@@ -3244,7 +3268,7 @@
         function formatCleanAge(rawAge) {
             if (!rawAge) return "-";
             let clean = String(rawAge).trim();
-            clean = clean.replace(/\bY\b|\bYears\b|\byears\b|\by\b/gi, '').trim();
+            clean = clean.replace(/Years|Year|years|year|YY|yy|Y|y/gi, '').trim();
             clean = clean.replace(/\s+/g, ' ');
             return clean ? (clean + " Y") : "-";
         }
@@ -3724,6 +3748,7 @@
 
                 loadedReportsMap[currentEditingPatient] = JSON.parse(JSON.stringify(currentEditingData));
                 openResultModal(currentEditingPatient);
+                printReportPdf(currentEditingPatient);
             } catch (error) {
                 alert("Error saving results: " + error.message);
                 if (saveStatusEl) saveStatusEl.innerText = "Error saving";
