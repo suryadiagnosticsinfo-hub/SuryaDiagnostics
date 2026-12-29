@@ -3217,9 +3217,10 @@ fun AdminPhlebotomistsLiveMapScreen(
                     val lat = (item["lastLat"] as? Number)?.toDouble()
                     val lng = (item["lastLng"] as? Number)?.toDouble()
                     val lastTime = (item["lastLocationTime"] as? Number)?.toLong() ?: 0L
-                    val statusStr = item["status"]?.toString() ?: "ACTIVE"
+                    val statusStr = item["status"]?.toString() ?: "OFFLINE"
 
-                    val isOnline = statusStr.equals("ACTIVE", ignoreCase = true) || (lastTime > 0 && (System.currentTimeMillis() - lastTime) < 24 * 60 * 60 * 1000L)
+                    val isRecentlyUpdated = lastTime > 0 && (System.currentTimeMillis() - lastTime) < 5 * 60 * 1000L
+                    val isOnline = statusStr.equals("ACTIVE", ignoreCase = true) && isRecentlyUpdated
 
                     Card(
                         shape = RoundedCornerShape(12.dp),
@@ -3282,54 +3283,32 @@ fun AdminPhlebotomistsLiveMapScreen(
 
                             Spacer(Modifier.height(8.dp))
 
-                            if (lat != null && lng != null) {
-                                Surface(
-                                    shape = RoundedCornerShape(8.dp),
-                                    color = Color(0xFFE0F2F1),
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(8.dp).fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Column {
-                                            Text("📍 LIVE GPS LOCATION:", fontWeight = FontWeight.Bold, fontSize = 10.sp, color = Color(0xFF004D40))
-                                            Text("${String.format(Locale.US, "%.4f", lat)}, ${String.format(Locale.US, "%.4f", lng)}", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = Color(0xFF00695C))
-                                        }
+                            if (isOnline && lat != null && lng != null) {
+                                val taskLat = (currentTask?.get("latitude") as? Number)?.toDouble()
+                                val taskLng = (currentTask?.get("longitude") as? Number)?.toDouble()
+                                val taskPatientName = currentTask?.get("name")?.toString() ?: ""
 
-                                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                            Button(
-                                                onClick = {
-                                                    val mapIntent = Intent(Intent.ACTION_VIEW, "https://www.google.com/maps?q=$lat,$lng".toUri())
-                                                    context.startActivity(mapIntent)
-                                                },
-                                                colors = ButtonDefaults.buttonColors(containerColor = Navy),
-                                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
-                                            ) {
-                                                Text("🗺️ Map", fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                                            }
-
-                                            if (mobile.isNotBlank() && mobile != "-") {
-                                                IconButton(
-                                                    onClick = {
-                                                        val dialIntent = Intent(Intent.ACTION_DIAL, "tel:$mobile".toUri())
-                                                        context.startActivity(dialIntent)
-                                                    }
-                                                ) {
-                                                    Text("📞", fontSize = 16.sp)
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
+                                EmbeddedLiveTrackerMap(
+                                    phlebName = name,
+                                    lat = lat,
+                                    lng = lng,
+                                    patientName = taskPatientName,
+                                    patientLat = taskLat,
+                                    patientLng = taskLng
+                                )
                             } else {
                                 Surface(
                                     shape = RoundedCornerShape(8.dp),
                                     color = Color(0xFFFFF3E0),
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
-                                    Text("📍 GPS Location not received yet. Staff needs to log in on mobile app.", fontSize = 10.sp, color = Color(0xFFE65100), modifier = Modifier.padding(6.dp))
+                                    Text(
+                                        text = if (!isOnline) "⚪ Staff is currently OFF DUTY / Offline" else "📍 Waiting for GPS satellite signal...",
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color(0xFFE65100),
+                                        modifier = Modifier.padding(8.dp)
+                                    )
                                 }
                             }
                         }
