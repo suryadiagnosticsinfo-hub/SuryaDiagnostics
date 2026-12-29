@@ -6601,15 +6601,11 @@ fun createPatientReportPdf(
         val parameter: TestParameterEntity? = null
     )
     
-    // Check SharedPreferences for the uploaded Cloudinary URL
-    val qrPrefs = context.getSharedPreferences("surya_qr_prefs", android.content.Context.MODE_PRIVATE)
-    val uploadedUrl = qrPrefs.getString("qr_url_${patient.id}", null)
-    
     val patientToken = java.util.UUID.nameUUIDFromBytes("${patient.id}_${patient.registeredAt}".toByteArray()).toString().take(12)
     val webLink = "https://suryadiagnostics-b490e.web.app/report.html?id=${patient.id}&token=$patientToken"
 
-    // If the PDF is uploaded, use the real Cloudinary URL, otherwise use a default patient token URL
-    val verificationUrl = uploadedUrl ?: webLink
+    // Always encode permanent Web Report URL into QR Code for 100% reliable camera scanning
+    val verificationUrl = webLink
     
     val qrCodeBitmap = generateQrCode(verificationUrl)
 

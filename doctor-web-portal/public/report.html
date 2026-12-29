@@ -896,26 +896,55 @@
             let html = '';
 
             if (data.tests && Array.isArray(data.tests) && data.tests.length > 0) {
-                data.tests.forEach(test => {
-                html += `
-                    <div class="mb-8 page-break">
-                        <h3 class="text-lg font-bold navy-text uppercase border-b border-gray-400 pb-1 mb-4">${test.testName}</h3>
-                        <table class="w-full text-left">
-                            <thead>
-                                <tr class="text-gray-600 text-sm border-b">
-                                    <th class="pb-2 w-2/5">Test Description</th>
-                                    <th class="pb-2 w-1/5">Result Value</th>
-                                    <th class="pb-2 w-1/5">Units</th>
-                                    <th class="pb-2 w-1/5">Reference Range</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                `;
+                // Sort tests so FBS is followed immediately by PPBS -> RBS -> HbA1c
+                function getTestOrderScore(testName) {
+                    const u = (testName || '').toUpperCase();
+                    if (u.includes('FASTING') || u.includes('FBS')) return 10;
+                    if (u.includes('POST PRANDIAL') || u.includes('PPBS')) return 11;
+                    if (u.includes('RANDOM') || u.includes('RBS')) return 12;
+                    if (u.includes('HBA1C')) return 13;
+                    if (u.includes('HEMOGLOBIN') || u.includes('CBC') || u.includes('CBP')) return 20;
+                    if (u.includes('LFT') || u.includes('LIVER')) return 30;
+                    if (u.includes('RFT') || u.includes('KFT') || u.includes('RENAL')) return 40;
+                    if (u.includes('LIPID') || u.includes('CHOLESTEROL')) return 50;
+                    if (u.includes('THYROID')) return 60;
+                    return 100;
+                }
 
-                if(!test.parameters || test.parameters.length === 0) {
-                     html += `<tr><td colspan="4" class="py-4 text-center text-gray-500">Pending Results</td></tr>`;
-                } else {
-                    test.parameters.forEach(p => {
+                const sortedTests = data.tests.slice().sort((a, b) => getTestOrderScore(a.testName) - getTestOrderScore(b.testName));
+
+                sortedTests.forEach(test => {
+                    // Deduplicate parameters (prevents HDL appearing 2 times)
+                    let uniqueParams = [];
+                    if (test.parameters && Array.isArray(test.parameters)) {
+                        const seenNames = new Set();
+                        uniqueParams = test.parameters.filter(p => {
+                            const cleanName = (p.parameterName || '').trim().toUpperCase();
+                            if (seenNames.has(cleanName)) return false;
+                            seenNames.add(cleanName);
+                            return true;
+                        });
+                    }
+
+                    html += `
+                        <div class="mb-8 page-break">
+                            <h3 class="text-lg font-bold navy-text uppercase border-b border-gray-400 pb-1 mb-4">${test.testName}</h3>
+                            <table class="w-full text-left">
+                                <thead>
+                                    <tr class="text-gray-600 text-sm border-b">
+                                        <th class="pb-2 w-2/5">Test Description</th>
+                                        <th class="pb-2 w-1/5">Result Value</th>
+                                        <th class="pb-2 w-1/5">Units</th>
+                                        <th class="pb-2 w-1/5">Reference Range</th>
+                                    </tr>
+                                </thead>
+                               <tbody>
+                    `;
+
+                    if (!uniqueParams || uniqueParams.length === 0) {
+                        html += `<tr><td colspan="4" class="py-4 text-center text-gray-500">Pending Results</td></tr>`;
+                    } else {
+                        uniqueParams.forEach(p => {
                         let resultClass = "font-semibold";
                         let flag = "";
 
