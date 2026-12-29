@@ -492,37 +492,14 @@ fun AppUpdateCheckerDialog(
             confirmButton = {
                 Button(
                     onClick = {
-                        val isDirectApk = updateUrl.endsWith(".apk", ignoreCase = true) || updateUrl.contains(".apk", ignoreCase = true)
-                        if (isDirectApk) {
-                            try {
-                                val dm = context.getSystemService(android.content.Context.DOWNLOAD_SERVICE) as android.app.DownloadManager
-                                val fileName = if (updateUrl.contains("Phlebotomist", ignoreCase = true)) "Surya_Phlebotomist_Update.apk" else "Surya_Admin_Update.apk"
-                                val request = android.app.DownloadManager.Request(updateUrl.toUri())
-                                    .setTitle("Surya LIS App Update")
-                                    .setDescription("Downloading latest version...")
-                                    .addRequestHeader("User-Agent", "Mozilla/5.0 (Linux; Android 10; Mobile)")
-                                    .setNotificationVisibility(android.app.DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-                                    .setDestinationInExternalPublicDir(android.os.Environment.DIRECTORY_DOWNLOADS, fileName)
-                                    .setMimeType("application/vnd.android.package-archive")
-                                dm.enqueue(request)
-                                Toast.makeText(context, "📥 Download started! Check notification bar to install.", Toast.LENGTH_LONG).show()
-                            } catch (_: Exception) {
-                                try {
-                                    val intent = Intent(Intent.ACTION_VIEW, updateUrl.toUri())
-                                    context.startActivity(intent)
-                                } catch (_: Exception) {
-                                    Toast.makeText(context, "Opening update link...", Toast.LENGTH_SHORT).show()
-                                }
+                        try {
+                            val intent = Intent(Intent.ACTION_VIEW, updateUrl.toUri()).apply {
+                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                             }
-                        } else {
-                            try {
-                                val intent = Intent(Intent.ACTION_VIEW, updateUrl.toUri()).apply {
-                                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                }
-                                context.startActivity(intent)
-                            } catch (_: Exception) {
-                                Toast.makeText(context, "Opening download page...", Toast.LENGTH_SHORT).show()
-                            }
+                            context.startActivity(intent)
+                            Toast.makeText(context, "📥 Opening Download in Browser...", Toast.LENGTH_LONG).show()
+                        } catch (_: Exception) {
+                            Toast.makeText(context, "Opening update link...", Toast.LENGTH_SHORT).show()
                         }
                         showUpdateDialog = false
                     },
