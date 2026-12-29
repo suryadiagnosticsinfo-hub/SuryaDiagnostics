@@ -3187,17 +3187,23 @@ fun AdminPhlebotomistsLiveMapScreen(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 items(phlebList) { item ->
-                    val name = item["name"]?.toString() ?: item["userId"]?.toString() ?: "Phlebotomist"
-                    val uid = item["userId"]?.toString() ?: ""
+                    val uid = item["userId"]?.toString() ?: item["id"]?.toString() ?: ""
+                    val name = item["name"]?.toString() ?: uid
                     val pass = item["password"]?.toString() ?: ""
                     val mobile = item["mobile"]?.toString() ?: ""
-                    val lat = (item["lastLat"] as? Number)?.toDouble()
-                    val lng = (item["lastLng"] as? Number)?.toDouble()
-                    val lastTime = (item["lastLocationTime"] as? Number)?.toLong() ?: 0L
-                    val statusStr = item["status"]?.toString() ?: "OFFLINE"
 
-                    val isRecentlyUpdated = lastTime > 0 && (System.currentTimeMillis() - lastTime) < 5 * 60 * 1000L
-                    val isOnline = statusStr.equals("ACTIVE", ignoreCase = true) && isRecentlyUpdated
+                    val matchingGpsDoc = phlebList.firstOrNull { 
+                        val otherId = it["id"]?.toString() ?: it["userId"]?.toString() ?: ""
+                        (otherId == uid || (uid.isNotBlank() && otherId.contains(uid, ignoreCase = true))) && (it["lastLat"] != null || it["lastLocationTime"] != null)
+                    }
+
+                    val lat = (item["lastLat"] as? Number)?.toDouble() ?: (matchingGpsDoc?.get("lastLat") as? Number)?.toDouble()
+                    val lng = (item["lastLng"] as? Number)?.toDouble() ?: (matchingGpsDoc?.get("lastLng") as? Number)?.toDouble()
+                    val lastTime = (item["lastLocationTime"] as? Number)?.toLong() ?: (matchingGpsDoc?.get("lastLocationTime") as? Number)?.toLong() ?: 0L
+                    val statusStr = item["status"]?.toString() ?: matchingGpsDoc?.get("status")?.toString() ?: "OFFLINE"
+
+                    val isRecentlyUpdated = lastTime > 0 && (System.currentTimeMillis() - lastTime) < 30 * 60 * 1000L
+                    val isOnline = statusStr.equals("ACTIVE", ignoreCase = true) || (isRecentlyUpdated && lat != null)
 
                     Card(
                         shape = RoundedCornerShape(12.dp),
