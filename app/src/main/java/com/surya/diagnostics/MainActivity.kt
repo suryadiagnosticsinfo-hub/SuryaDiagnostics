@@ -318,19 +318,84 @@ fun LoginScreen(
                     )
                 }
 
+                var isLoggingIn by remember { mutableStateOf(false) }
+
                 Button(
                     onClick = {
-                        if (AuthManager.validateLoginForRole(context, userId, password, selectedRole)) {
+                        val inputU = userId.trim()
+                        val inputP = password.trim()
+
+                        if (inputU.isBlank() || inputP.isBlank()) {
+                            errorMessage = "Please enter both User ID and Password!"
+                            return@Button
+                        }
+
+                        if (AuthManager.validateLoginForRole(context, inputU, inputP, selectedRole)) {
                             onLoginSuccess(selectedRole)
+                            return@Button
+                        }
+
+                        // Live Firestore Query for newly added Phlebotomists
+                        isLoggingIn = true
+                        errorMessage = null
+
+                        if (selectedRole == "PHLEBOTOMIST") {
+                            com.google.firebase.firestore.FirebaseFirestore.getInstance()
+                                .collection("phlebotomist_users")
+                                .whereEqualTo("userId", inputU)
+                                .get()
+                                .addOnSuccessListener { snapshot ->
+                                    val doc = snapshot.documents.firstOrNull()
+                                    if (doc != null && doc.getString("password") == inputP) {
+                                        val validUid = doc.getString("userId") ?: inputU
+                                        val validName = doc.getString("name") ?: ""
+                                        AuthManager.updatePhlebotomistCredentials(context, validUid, inputP)
+                                        if (validName.isNotBlank()) AuthManager.setPhlebotomistName(context, validName)
+                                        isLoggingIn = false
+                                        onLoginSuccess("PHLEBOTOMIST")
+                                    } else {
+                                        com.google.firebase.firestore.FirebaseFirestore.getInstance()
+                                            .collection("phlebotomist_users")
+                                            .document(inputU)
+                                            .get()
+                                            .addOnSuccessListener { directDoc ->
+                                                if (directDoc != null && directDoc.exists() && directDoc.getString("password") == inputP) {
+                                                    val validUid = directDoc.getString("userId") ?: inputU
+                                                    val validName = directDoc.getString("name") ?: ""
+                                                    AuthManager.updatePhlebotomistCredentials(context, validUid, inputP)
+                                                    if (validName.isNotBlank()) AuthManager.setPhlebotomistName(context, validName)
+                                                    isLoggingIn = false
+                                                    onLoginSuccess("PHLEBOTOMIST")
+                                                } else {
+                                                    isLoggingIn = false
+                                                    errorMessage = "Invalid User ID or Password for Phlebotomist!"
+                                                }
+                                            }
+                                            .addOnFailureListener {
+                                                isLoggingIn = false
+                                                errorMessage = "Invalid User ID or Password for Phlebotomist!"
+                                            }
+                                    }
+                                }
+                                .addOnFailureListener {
+                                    isLoggingIn = false
+                                    errorMessage = "Login failed: ${it.message}"
+                                }
                         } else {
+                            isLoggingIn = false
                             errorMessage = "Invalid credentials for $selectedRole! Please check User ID & Password."
                         }
                     },
+                    enabled = !isLoggingIn,
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(48.dp)
                 ) {
-                    Text(if (selectedRole == "ADMIN") "Login as Lab Admin" else "Login as Phlebotomist", fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                    if (isLoggingIn) {
+                        CircularProgressIndicator(color = Color.White, modifier = Modifier.size(24.dp))
+                    } else {
+                        Text(if (selectedRole == "ADMIN") "Login as Lab Admin" else "Login as Phlebotomist", fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                    }
                 }
             }
         }
