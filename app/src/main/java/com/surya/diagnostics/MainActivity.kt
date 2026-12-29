@@ -58,6 +58,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
@@ -7145,12 +7146,16 @@ fun PhlebotomistHomeScreen(
     onLogout: () -> Unit = {}
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
+    val phlebPrefs = remember { context.getSharedPreferences("surya_phleb_prefs", android.content.Context.MODE_PRIVATE) }
+    var isOnDuty by rememberSaveable { mutableStateOf(phlebPrefs.getBoolean("is_on_duty", true)) }
+
     var bookings by remember { mutableStateOf<List<Map<String, Any>>>(emptyList()) }
     var isLoading by remember { mutableStateOf(true) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var myPhlebName by remember { mutableStateOf(AuthManager.getPhlebotomistName(context)) }
     var activeRingtone by remember { mutableStateOf<android.media.Ringtone?>(null) }
     var activeAlertBooking by remember { mutableStateOf<Map<String, Any>?>(null) }
+    var collectionPaymentBooking by remember { mutableStateOf<Map<String, Any>?>(null) }
 
     fun playOrderRingtone() {
         try {
@@ -7172,6 +7177,7 @@ fun PhlebotomistHomeScreen(
 
     @SuppressLint("MissingPermission")
     fun startLiveGpsTracking() {
+        if (!isOnDuty) return
         runCatching {
             val locationManager = context.getSystemService(android.content.Context.LOCATION_SERVICE) as? android.location.LocationManager
             val currentPhlebUser = AuthManager.getPhlebotomistUserId(context)
@@ -7201,17 +7207,19 @@ fun PhlebotomistHomeScreen(
 
             val listener = object : android.location.LocationListener {
                 override fun onLocationChanged(loc: android.location.Location) {
-                    com.google.firebase.firestore.FirebaseFirestore.getInstance()
-                        .collection("phlebotomist_users")
-                        .document(currentPhlebUser)
-                        .set(
-                            mapOf(
-                                "lastLat" to loc.latitude,
-                                "lastLng" to loc.longitude,
-                                "lastLocationTime" to System.currentTimeMillis()
-                            ),
-                            com.google.firebase.firestore.SetOptions.merge()
-                        )
+                    if (isOnDuty) {
+                        com.google.firebase.firestore.FirebaseFirestore.getInstance()
+                            .collection("phlebotomist_users")
+                            .document(currentPhlebUser)
+                            .set(
+                                mapOf(
+                                    "lastLat" to loc.latitude,
+                                    "lastLng" to loc.longitude,
+                                    "lastLocationTime" to System.currentTimeMillis()
+                                ),
+                                com.google.firebase.firestore.SetOptions.merge()
+                            )
+                    }
                 }
                 @Deprecated("Deprecated in Java")
                 override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) {}
@@ -7251,12 +7259,14 @@ fun PhlebotomistHomeScreen(
                     doc.data?.plus("id" to doc.id)
                 }.sortedByDescending { (it["createdAt"] as? Long) ?: 0L }
 
-                val pendingBookings = list.filter { (it["status"]?.toString() ?: "PENDING") == "PENDING" }
-                val newestPending = pendingBookings.firstOrNull()
+                if (isOnDuty) {
+                    val pendingBookings = list.filter { (it["status"]?.toString() ?: "PENDING") == "PENDING" }
+                    val newestPending = pendingBookings.firstOrNull()
 
-                if (newestPending != null && activeAlertBooking?.get("id") != newestPending["id"]) {
-                    activeAlertBooking = newestPending
-                    playOrderRingtone()
+                    if (newestPending != null && activeAlertBooking?.get("id") != newestPending["id"]) {
+                        activeAlertBooking = newestPending
+                        playOrderRingtone()
+                    }
                 }
 
                 bookings = list
@@ -7420,12 +7430,249 @@ fun PhlebotomistHomeScreen(
                 }
             )
         }
+
+        collectionPaymentBooking?.let { collectData ->
+            val cDocId = collectData["id"]?.toString() ?: collectData["bookingId"]?.toString() ?: ""
+            val cName = collectData["name"]?.toString() ?: "Patient"
+            val cTests = collectData["tests"]?.toString() ?: ""
+            val netFee = (collectData["netAmount"] as? Number)?.toInt()
+                ?: (collectData["amount"] as? Number)?.toInt()
+                ?: 450
+            var showQrModal by remember { mutableStateOf(false) }
+
+            AlertDialog(
+                onDismissRequest = { collectionPaymentBooking = null },
+                title = {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("💉 SAMPLE COLLECTED! CHOOSE PAYMENT", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = Navy)
+                    }
+                },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = Color(0xFFE8F5E9),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(modifier = Modifier.padding(10.dp)) {
+                                Text("Patient: $cName", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Navy)
+                                Text("Tests: $cTests", fontSize = 11.sp, color = Color.DarkGray)
+                                Spacer(Modifier.height(4.dp))
+                                Text("TOTAL FEE: ₹ $netFee", fontWeight = FontWeight.ExtraBold, fontSize = 16.sp, color = Color(0xFF2E7D32))
+                            }
+                        }
+
+                        if (showQrModal) {
+                            val upiUri = "upi://pay?pa=6383456268@ybl&pn=Surya%20Diagnostics&am=$netFee&cu=INR"
+                            val qrBitmap = remember(netFee) { generateQrCode(upiUri) }
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
+                            ) {
+                                Text("📲 SCAN QR CODE TO PAY VIA PHONEPE / GPAY:", fontWeight = FontWeight.Bold, fontSize = 11.sp, color = Color(0xFF0D47A1))
+                                Spacer(Modifier.height(6.dp))
+                                qrBitmap?.let { bmp ->
+                                    Image(
+                                        bitmap = bmp.asImageBitmap(),
+                                        contentDescription = "UPI Payment QR",
+                                        modifier = Modifier.size(170.dp).border(1.dp, Color.Gray, RoundedCornerShape(8.dp))
+                                    )
+                                }
+                                Spacer(Modifier.height(6.dp))
+                                Button(
+                                    onClick = {
+                                        if (cDocId.isNotBlank()) {
+                                            com.google.firebase.firestore.FirebaseFirestore.getInstance()
+                                                .collection("home_sample_requests")
+                                                .document(cDocId)
+                                                .set(
+                                                    mapOf(
+                                                        "status" to "COLLECTED",
+                                                        "paymentStatus" to "PAID_VIA_UPI",
+                                                        "paidAmount" to netFee,
+                                                        "dueAmount" to 0,
+                                                        "updatedAt" to System.currentTimeMillis()
+                                                    ),
+                                                    com.google.firebase.firestore.SetOptions.merge()
+                                                )
+                                            Toast.makeText(context, "🟢 Sample Collected & Paid via PhonePe/UPI!", Toast.LENGTH_SHORT).show()
+                                        }
+                                        collectionPaymentBooking = null
+                                    },
+                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1565C0)),
+                                    modifier = Modifier.fillMaxWidth().height(42.dp)
+                                ) {
+                                    Text("✅ CONFIRM UPI PAYMENT RECEIVED (₹ $netFee)", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                        } else {
+                            Text("SELECT PATIENT PAYMENT METHOD:", fontWeight = FontWeight.Bold, fontSize = 11.sp, color = Color.Gray)
+
+                            Button(
+                                onClick = {
+                                    if (cDocId.isNotBlank()) {
+                                        com.google.firebase.firestore.FirebaseFirestore.getInstance()
+                                            .collection("home_sample_requests")
+                                            .document(cDocId)
+                                            .set(
+                                                mapOf(
+                                                    "status" to "COLLECTED",
+                                                    "paymentStatus" to "PAID_CASH",
+                                                    "paidAmount" to netFee,
+                                                    "dueAmount" to 0,
+                                                    "updatedAt" to System.currentTimeMillis()
+                                                ),
+                                                com.google.firebase.firestore.SetOptions.merge()
+                                            )
+                                        Toast.makeText(context, "💵 Sample Collected & Cash Received (₹ $netFee)!", Toast.LENGTH_SHORT).show()
+                                    }
+                                    collectionPaymentBooking = null
+                                },
+                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2E7D32)),
+                                modifier = Modifier.fillMaxWidth().height(42.dp)
+                            ) {
+                                Text("💵 CASH PAID ON-SITE (₹ $netFee Collected)", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            }
+
+                            Button(
+                                onClick = { showQrModal = true },
+                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1565C0)),
+                                modifier = Modifier.fillMaxWidth().height(42.dp)
+                            ) {
+                                Text("📲 PhonePe / GPay UPI QR (Show QR Code)", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            }
+
+                            OutlinedButton(
+                                onClick = {
+                                    if (cDocId.isNotBlank()) {
+                                        com.google.firebase.firestore.FirebaseFirestore.getInstance()
+                                            .collection("home_sample_requests")
+                                            .document(cDocId)
+                                            .set(
+                                                mapOf(
+                                                    "status" to "COLLECTED",
+                                                    "paymentStatus" to "PAY_LATER",
+                                                    "paidAmount" to 0,
+                                                    "dueAmount" to netFee,
+                                                    "updatedAt" to System.currentTimeMillis()
+                                                ),
+                                                com.google.firebase.firestore.SetOptions.merge()
+                                            )
+                                        Toast.makeText(context, "⏳ Sample Collected - Marked as PAY LATER!", Toast.LENGTH_SHORT).show()
+                                    }
+                                    collectionPaymentBooking = null
+                                },
+                                modifier = Modifier.fillMaxWidth().height(42.dp)
+                            ) {
+                                Text("⏳ PAY LATER (Deferred Billing at Lab)", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFFE65100))
+                            }
+                        }
+                    }
+                },
+                confirmButton = {},
+                dismissButton = {
+                    TextButton(onClick = { collectionPaymentBooking = null }) {
+                        Text("Cancel", color = Color.Gray)
+                    }
+                }
+            )
+        }
+
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
                 .background(ScreenBackground)
         ) {
+            // 1. Rapido Captain ON-DUTY / OFF-DUTY Header Card
+            Card(
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = if (isOnDuty) Color(0xFF1B5E20) else Color(0xFFB71C1C)),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp)
+            ) {
+                Row(
+                    modifier = Modifier.padding(14.dp).fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = if (isOnDuty) "🟢 ON DUTY (CAPTAIN ONLINE)" else "🔴 OFF DUTY (PAUSED)",
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 15.sp,
+                            color = Color.White
+                        )
+                        Text(
+                            text = if (isOnDuty) "Receiving new home collection orders..." else "Tap switch to go online and receive orders",
+                            fontSize = 11.sp,
+                            color = Color(0xFFE0E0E0)
+                        )
+                    }
+                    Switch(
+                        checked = isOnDuty,
+                        onCheckedChange = {
+                            isOnDuty = it
+                            phlebPrefs.edit().putBoolean("is_on_duty", it).apply()
+                            val uid = AuthManager.getPhlebotomistUserId(context)
+                            if (uid.isNotBlank()) {
+                                com.google.firebase.firestore.FirebaseFirestore.getInstance()
+                                    .collection("phlebotomist_users")
+                                    .document(uid)
+                                    .set(
+                                        mapOf(
+                                            "status" to if (it) "ACTIVE" else "OFFLINE",
+                                            "lastLocationTime" to System.currentTimeMillis()
+                                        ),
+                                        com.google.firebase.firestore.SetOptions.merge()
+                                    )
+                            }
+                        },
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = Color.White,
+                            checkedTrackColor = Color(0xFF4CAF50),
+                            uncheckedThumbColor = Color.White,
+                            uncheckedTrackColor = Color(0xFFE53935)
+                        )
+                    )
+                }
+            }
+
+            // 2. Today's Trip & Active Order Counter Bar
+            val todayCollectedCount = remember(bookings) {
+                bookings.count { (it["status"]?.toString() ?: "") == "COLLECTED" }
+            }
+            val activeOrderCount = remember(bookings) {
+                bookings.count { (it["status"]?.toString() ?: "") == "ACCEPTED" }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 2.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Card(
+                    shape = RoundedCornerShape(12.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color.White),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Column(modifier = Modifier.padding(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text("✅ Completed Today", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color.Gray)
+                        Text("$todayCollectedCount Samples", fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF2E7D32))
+                    }
+                }
+                Card(
+                    shape = RoundedCornerShape(12.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color.White),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Column(modifier = Modifier.padding(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text("🛵 Active Orders", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color.Gray)
+                        Text("$activeOrderCount On Way", fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF1565C0))
+                    }
+                }
+            }
+
             val hasFineGps = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
             val hasCoarseGps = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
             val isGpsGranted = hasFineGps || hasCoarseGps
@@ -7692,23 +7939,12 @@ fun PhlebotomistHomeScreen(
                                     Spacer(Modifier.height(8.dp))
                                     Button(
                                         onClick = {
-                                            val targetDocId = if (docId.isNotBlank()) docId else bookingId
-                                            com.google.firebase.firestore.FirebaseFirestore.getInstance()
-                                                .collection("home_sample_requests")
-                                                .document(targetDocId)
-                                                .set(
-                                                    mapOf(
-                                                        "status" to "COLLECTED",
-                                                        "updatedAt" to System.currentTimeMillis()
-                                                    ),
-                                                    com.google.firebase.firestore.SetOptions.merge()
-                                                )
-                                            Toast.makeText(context, "✅ Sample Collected Successfully!", Toast.LENGTH_SHORT).show()
+                                            collectionPaymentBooking = b
                                         },
                                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1565C0)),
                                         modifier = Modifier.fillMaxWidth().height(44.dp)
                                     ) {
-                                        Text("🟢 MARK SAMPLE COLLECTED", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                        Text("🟢 MARK SAMPLE COLLECTED & CHOOSE PAYMENT", fontSize = 12.sp, fontWeight = FontWeight.Bold)
                                     }
                                 }
                             }
