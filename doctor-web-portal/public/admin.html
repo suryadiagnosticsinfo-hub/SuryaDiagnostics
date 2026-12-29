@@ -3267,10 +3267,12 @@
         
         function formatCleanAge(rawAge) {
             if (!rawAge) return "-";
-            let clean = String(rawAge).trim();
-            clean = clean.replace(/Years|Year|years|year|YY|yy|Y|y/gi, '').trim();
-            clean = clean.replace(/\s+/g, ' ');
-            return clean ? (clean + " Y") : "-";
+            let str = String(rawAge).trim();
+            const match = str.match(/\d+/);
+            if (match) {
+                return match[0] + " Y";
+            }
+            return str;
         }
 
         async function renamePatientWeb(patientIdStr) {

@@ -382,7 +382,7 @@
             const nameEl = document.getElementById('hologramName');
             const ageEl = document.getElementById('hologramAge');
             if (nameEl) nameEl.innerText = (data.name || 'PATIENT');
-            if (ageEl) ageEl.innerText = `(${data.age || '-'}Y / ${data.gender || '-'})`;
+            if (ageEl) ageEl.innerText = `(${formatCleanAge(data.age)} / ${data.gender || '-'})`;
 
             const container = document.getElementById('cartoonReportHighlights');
             if (!container) return;
@@ -878,9 +878,12 @@
 
             function formatCleanAge(rawAge) {
                 if (!rawAge) return "-";
-                let clean = String(rawAge).trim();
-                clean = clean.replace(/\bY\b|\bYears\b|\byears\b|\by\b/gi, '').trim();
-                return clean ? (clean + " Y") : "-";
+                let str = String(rawAge).trim();
+                const match = str.match(/\d+/);
+                if (match) {
+                    return match[0] + " Y";
+                }
+                return str;
             }
 
             document.getElementById('r_patientId').innerText = "#" + data.patientId;
