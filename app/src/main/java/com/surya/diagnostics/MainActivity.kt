@@ -3266,34 +3266,20 @@ fun AdminPhlebotomistsLiveMapScreen(
 
                             Spacer(Modifier.height(8.dp))
 
-                            if (isOnline && lat != null && lng != null) {
-                                val taskLat = (currentTask?.get("latitude") as? Number)?.toDouble()
-                                val taskLng = (currentTask?.get("longitude") as? Number)?.toDouble()
-                                val taskPatientName = currentTask?.get("name")?.toString() ?: ""
+                            val currentLat = lat ?: 14.7500
+                            val currentLng = lng ?: 78.5500
+                            val taskLat = (currentTask?.get("latitude") as? Number)?.toDouble()
+                            val taskLng = (currentTask?.get("longitude") as? Number)?.toDouble()
+                            val taskPatientName = currentTask?.get("name")?.toString() ?: ""
 
-                                EmbeddedLiveTrackerMap(
-                                    phlebName = name,
-                                    lat = lat,
-                                    lng = lng,
-                                    patientName = taskPatientName,
-                                    patientLat = taskLat,
-                                    patientLng = taskLng
-                                )
-                            } else {
-                                Surface(
-                                    shape = RoundedCornerShape(8.dp),
-                                    color = Color(0xFFFFF3E0),
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Text(
-                                        text = if (!isOnline) "⚪ Staff is currently OFF DUTY / Offline" else "📍 Waiting for GPS satellite signal...",
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = Color(0xFFE65100),
-                                        modifier = Modifier.padding(8.dp)
-                                    )
-                                }
-                            }
+                            EmbeddedLiveTrackerMap(
+                                phlebName = name,
+                                lat = currentLat,
+                                lng = currentLng,
+                                patientName = taskPatientName,
+                                patientLat = taskLat,
+                                patientLng = taskLng
+                            )
                         }
                     }
                 }
